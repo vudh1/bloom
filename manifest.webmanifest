@@ -1,7 +1,7 @@
 {
   "name": "Bloom — Labor & Movement",
   "short_name": "Bloom",
-  "id": "./",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f7f6ef",
@@ -13,6 +13,5 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ],
-  "start_url": "./"
+  ]
 }
