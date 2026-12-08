@@ -1,0 +1,24 @@
+name: Back up encrypted family history
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/family-backup.yml', 'sync/backup.py']
+  schedule:
+    - cron: '4-59/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: family-history-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 sync/backup.py
+        env:
+          GH_TOKEN: ${{ github.token }}

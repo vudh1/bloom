@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f6ef"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="referrer" content="no-referrer"><link rel="manifest" href="./manifest.webmanifest?v=7"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>Bloom • Labor tracker</title>
+<style>
+:root{color-scheme:light dark;--bg:#f7f6ef;--card:#fffefa;--ink:#30443a;--muted:#68786d;--line:#e2e5db;--soft:#edf0e8;--accent:#456c55;--danger:#a34e3c;--warn:#f4e8d8;--shadow:0 8px 30px #233e2b08;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#161d19;--card:#202923;--ink:#e4ece3;--muted:#a8b9ac;--line:#35443a;--soft:#2a3830;--accent:#547d63;--danger:#ae614f;--warn:#392d26;--shadow:none}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.45}main{max-width:600px;margin:auto;padding:max(20px,env(safe-area-inset-top)) 18px calc(30px + env(safe-area-inset-bottom))}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}h1,h2,h3,p{margin:0}h1{font-size:32px;letter-spacing:-2px;line-height:1}h2{font-size:19px}h3{font-size:15px}.sub,small{color:var(--muted);font-size:13px}.row{display:flex;align-items:center;gap:10px}.between{justify-content:space-between}.stack{display:grid;gap:12px}.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:var(--shadow)}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:14px;min-height:46px;padding:12px 14px;color:var(--ink);background:var(--soft);touch-action:manipulation}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #91ad91;outline-offset:2px}button:disabled{opacity:.55;cursor:default}.primary{background:var(--accent);color:#fff;font-weight:650;width:100%;min-height:64px;font-size:19px}.active{background:var(--danger)}.link{background:transparent;color:var(--muted);padding:6px 10px;min-height:44px}.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;padding:4px;background:var(--soft);border-radius:16px;margin-bottom:14px}.tabs button{padding:8px 5px;background:transparent;font-size:14px}.tabs [aria-selected=true]{background:var(--card);font-weight:700;box-shadow:var(--shadow)}.timer{text-align:center;padding:20px 0}.dial{width:205px;height:205px;margin:8px auto 12px;border:8px solid var(--line);border-radius:50%;display:flex;flex-direction:column;justify-content:center;align-items:center;background:var(--soft)}.dial.on{border-color:var(--danger)}.digits{font-size:48px;font-variant-numeric:tabular-nums;letter-spacing:-2px;font-weight:500;line-height:1.15}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.stat{background:var(--soft);border-radius:14px;padding:12px 5px;text-align:center}.stat strong{font-size:20px;display:block;font-variant-numeric:tabular-nums}.stat small{font-size:11px}.entries{list-style:none;padding:0;margin:0}.entry{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}.entry:last-child{border:0}.entry button{min-height:44px;font-size:13px}.entry .detail{min-width:0;overflow-wrap:anywhere}.notice{padding:14px;border-radius:15px;background:var(--warn);font-size:13px}.notice a{color:inherit}.badge{font-size:12px;max-width:150px;overflow-wrap:anywhere;color:var(--muted)}.badge:before{content:"● ";color:#a98855}.badge.ok:before{color:#538d64}label{display:block;font-size:14px;margin-bottom:4px}input:not([type=checkbox]),select,textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--bg);color:var(--ink);min-height:44px}form{display:grid;gap:12px}dialog{max-width:550px;width:calc(100% - 28px);max-height:85dvh;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:20px}dialog::backdrop{background:#0007}.dots{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0}.dot{width:17px;height:17px;border-radius:50%;background:var(--line)}.dot.filled{background:var(--accent)}[hidden]{display:none!important}.error{color:var(--danger);font-size:13px;white-space:pre-wrap}.empty{color:var(--muted);font-size:14px;padding:12px 0}.bar{height:8px;background:var(--soft);border-radius:8px;overflow:hidden;margin-top:6px}.bar i{display:block;background:var(--accent);height:100%}a{color:var(--ink)}footer{color:var(--muted);font-size:12px;text-align:center;margin-top:16px}#toast{min-height:20px;font-size:13px;color:var(--muted);text-align:center}details summary{cursor:pointer;min-height:40px;padding:8px 0} .check{display:flex;gap:8px;align-items:center} .check input{width:20px;height:20px}
+</style></head>
+<body><main>
+<header><div><h1>bloom.</h1><p class="sub">Labor & movement</p></div><div class="row"><span id="syncStatus" class="badge" role="status">On this device</span><button id="settingsBtn" aria-label="Settings">⚙</button></div></header>
+<nav class="tabs" aria-label="Tracker sections"><button data-tab="contractions" aria-selected="true">Contractions</button><button data-tab="movements" aria-selected="false">Movements</button><button data-tab="history" aria-selected="false">History</button></nav>
+<section id="contractions" class="stack">
+<div class="card stack">
+<div class="timer"><small id="timerLabel">Ready to record</small><div id="dial" class="dial"><div id="timer" class="digits">00:00</div><small id="timerSub">Start when tightening begins</small></div></div>
+<button id="contractionBtn" class="primary">Start contraction</button><div class="row between"><button id="manualContraction" class="link">+ Add missed contraction</button><button id="batchBtn" class="link">Add multiple</button></div>
+<div class="stats"><div class="stat"><strong id="avgGap">—</strong><small>Avg. frequency</small></div><div class="stat"><strong id="avgDuration">—</strong><small>Avg. duration</small></div><div class="stat"><strong id="lastHour">0</strong><small>Last hour</small></div></div><small>Last 60 minutes · frequency is start-to-start</small>
+<div id="overlapWarning" class="notice" hidden>More than one contraction is open. Check History and finish or remove duplicates.</div>
+</div><div class="card"><div class="row between"><h2>Recent contractions</h2><button data-open-history class="link">View all</button></div><ul class="entries" id="recent"></ul></div>
+</section>
+<section id="movements" class="stack" hidden>
+<div class="card stack"><div class="timer"><small id="movementLabel">Today's recorded movements</small><div class="dial"><div id="movementCount" class="digits">0</div><small id="movementSub">Movements</small></div><div id="movementDots" class="dots" hidden></div><div id="movementTimer" class="sub"></div></div>
+<button id="movementBtn" class="primary">+ Record movement</button><div class="row between"><button id="undoMovement" class="link">Undo last</button><button id="sessionBtn">Start session</button></div><button id="manualMovement" class="link">+ Add movement total</button>
+</div><div class="notice">If your baby moves less than usual or their usual pattern changes, contact your maternity care team immediately. Do not wait to finish counting.</div><div class="card"><h2>Recent movements</h2><ul class="entries" id="movementRecent"></ul></div>
+</section>
+<section id="history" class="stack" hidden><div class="card stack"><div class="row between"><h2>Recorded history</h2><select id="historyFilter" aria-label="Filter history" style="width:auto"><option value="all">All</option><option value="contraction">Contractions</option><option value="movement">Movements</option><option value="session">Sessions</option></select></div><div class="row"><button id="exportBtn">Export CSV</button><button id="copyBtn">Copy summary</button><button id="importBtn">Restore CSV</button><input id="importFile" type="file" accept=".csv,text/csv" hidden></div><ul id="historyList" class="entries"></ul></div></section>
+<div id="toast" role="status"></div>
+<div class="notice"><strong>Care first.</strong> This is a recording tool, not a medical monitor. Follow your care team's instructions. Contact Labor & Delivery promptly for possible labor, water breaking, bleeding, or reduced movements; seek emergency care for severe symptoms. <span id="careLink"></span></div>
+<footer>Private by design · Works offline after first successful load</footer>
+</main>
+<dialog id="settings"><div class="stack"><div class="row between"><h2>Settings</h2><button data-close="settings">Close</button></div>
+<label class="check"><input type="checkbox" id="timestamps"> Show exact timestamps</label>
+<div><label for="phone">Labor & Delivery phone (optional)</label><input type="tel" id="phone" placeholder="Phone number"></div>
+<div><h3>Family history</h3><p class="sub" id="familyHint">Open your private family link once. On iPhone, install from Safari after it shows Synced.</p></div>
+<form id="pairShortcut"><label for="familyLink">Already have a family link?</label><input id="familyLink" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Paste private family link" required><button>Use family link</button></form>
+<button id="copyLink" hidden>Copy family link</button><p class="error" id="connectError" role="alert"></p>
+<details><summary>Data controls</summary><p class="sub">Export first. Reset removes this device's local copy and pairing, not encrypted Git history. A paired device stores its key and local records in browser storage; use trusted devices only.</p><button id="resetLocal">Reset local data</button></details></div></dialog>
+<dialog id="manual"><form id="manualForm"><div class="row between"><h2 id="manualTitle">Add record</h2><button type="button" data-close="manual">Close</button></div><div><label for="manualStart">Start / movement time</label><input type="datetime-local" id="manualStart" required step="1"></div><div><label for="manualEnd">End time (optional)</label><input type="datetime-local" id="manualEnd" step="1"></div><div id="countField" hidden><label for="manualCount">Movement count</label><input type="number" id="manualCount" min="1" max="999" value="1"></div><div id="intensityField"><label for="intensity">Intensity (optional)</label><select id="intensity"><option value="">Not recorded</option><option>Mild</option><option>Moderate</option><option>Strong</option></select></div><p class="error" id="manualError" role="alert"></p><button type="submit" class="primary">Save record</button></form></dialog>
+<dialog id="batch"><form id="batchForm"><div class="row between"><h2>Past contraction starts</h2><button type="button" data-close="batch">Close</button></div><div><label for="batchDate">Date</label><input id="batchDate" type="date" required></div><div><label for="batchTimes">Start times, one per line or separated by commas</label><textarea id="batchTimes" rows="7" placeholder="7:04 AM&#10;7:14 AM&#10;7:24 AM" required></textarea></div><p class="sub">Use AM/PM or 24-hour times. Duration will be marked unknown. Exact duplicate start times are skipped.</p><p class="error" id="batchError" role="alert"></p><button type="submit" class="primary">Save starts</button></form></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), KEY='bloom-v1';
+let store;try{store=JSON.parse(localStorage.getItem(KEY)||'null')}catch{}store=store&&Array.isArray(store.events)?store:{events:[],settings:{timestamps:true,phone:'',repo:'',branch:'main',dataset:''}};store.settings={timestamps:true,phone:'',repo:'',branch:'main',dataset:'',...store.settings};
+let pairing=null,connected=false,busy=false,queued=false,manualType='contraction',editing=null,tab='contractions',storageFailed=false;
+const now=()=>Date.now(), uuid=()=>crypto.randomUUID(), validTime=t=>Number.isFinite(t)&&t>=0&&t<=8640000000000000;
+function persist(replace=false){try{if(!replace){const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(saved?.events)&&(!saved.settings?.dataset||!store.settings.dataset||saved.settings.dataset===store.settings.dataset))store.events=merge(saved.events,store.events)}localStorage.setItem(KEY,JSON.stringify(store));storageFailed=false;return true}catch{storageFailed=true;$('toast').textContent='Local storage unavailable. Export your records now.';return false}}
+function merge(a,b){const m=new Map;for(const e of [...a,...b])if(e&&typeof e.id==='string'&&validTime(e.at)&&typeof e.type==='string')m.set(e.id,e);return [...m.values()].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id))}
+function add(type,data={}){const e={id:uuid(),at:now(),type,...data};store.events=merge(store.events,[e]);persist();render();if(connected)sync();return e}
+let modeledEvents, cachedModel;
+function model(){
+if(store.events===modeledEvents)return cachedModel;
+const events=store.events, deleted=new Set(events.filter(e=>e.type==='delete').map(e=>e.target)), records=new Map, sessions=new Map;
+for(const e of events){if(deleted.has(e.id))continue;if(e.type==='contraction'||e.type==='movement')records.set(e.id,{...e});if(e.type==='sessionStart')sessions.set(e.id,{...e});}
+for(const e of events){if(deleted.has(e.id))continue;if(e.type==='finish'&&records.has(e.target)){const r=records.get(e.target);if(validTime(e.end)&&e.end>=r.start){r.end=e.end;r.unknown=false}}if(e.type==='edit'&&records.has(e.target)){const r=records.get(e.target);if(validTime(e.start)){r.start=e.start;r.end=e.end;r.unknown=e.unknown;r.intensity=e.intensity;if(r.type==='movement')r.count=e.count}}if(e.type==='sessionEnd'&&sessions.has(e.target)){const r=sessions.get(e.target);if(validTime(e.end)&&e.end>=r.start)r.end=e.end}}
+const contractions=[...records.values()].filter(e=>e.type==='contraction'&&validTime(e.start)).sort((a,b)=>a.start-b.start), movements=[...records.values()].filter(e=>e.type==='movement'&&validTime(e.start)).sort((a,b)=>a.start-b.start);
+contractions.forEach((r,i)=>{r.gap=i?r.start-contractions[i-1].start:null});modeledEvents=events;return cachedModel={contractions,movements,sessions:[...sessions.values()].sort((a,b)=>a.start-b.start)}}
+const duration=ms=>{if(!Number.isFinite(ms))return '—';let s=Math.max(0,Math.floor(ms/1000));return (s>=60?Math.floor(s/60)+'m ':'')+(s%60)+'s'};
+function clock(ms){let s=Math.max(0,Math.floor(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+const time=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
+const date=t=>new Date(t).toLocaleDateString([],{month:'short',day:'numeric'});
+const full=t=>date(t)+' '+time(t);
+function relative(t){let ms=now()-t;return ms<60000?'Just now':ms<3600000?Math.floor(ms/60000)+' min ago':ms<86400000?Math.floor(ms/3600000)+' hr ago':Math.floor(ms/86400000)+' days ago'}
+function labelTime(t){return store.settings.timestamps?full(t):relative(t)}
+function avg(a){return a.length?a.reduce((s,v)=>s+v,0)/a.length:null}
+function latestOpen(list){return [...list].reverse().find(e=>!validTime(e.end))}
+function countIn(m,start,end){return m.filter(e=>e.start>=start&&(validTime(e.end)?e.end:e.start)<=end).reduce((s,e)=>s+(e.count||1),0)}
+function action(label,fn){const b=document.createElement('button');b.textContent=label;b.addEventListener('click',fn);return b}
+function list(el,items,limit){el.replaceChildren();if(!items.length){const li=document.createElement('li');li.className='empty';li.textContent='Nothing recorded yet.';el.append(li);return}
+for(const r of items.slice(0,limit)){const li=document.createElement('li');li.className='entry';const d=document.createElement('div');d.className='detail';const h=document.createElement('h3'),p=document.createElement('small');const start=labelTime(r.start), range=store.settings.timestamps&&validTime(r.end)?' – '+time(r.end):'';
+if(r.type==='contraction'){h.textContent=start+range;p.textContent=(validTime(r.end)?duration(r.end-r.start):r.unknown?'Duration not recorded':'In progress')+(r.gap!=null?' · '+duration(r.gap)+' apart':'')+(r.intensity?' · '+r.intensity:'')}
+else if(r.type==='movement'){h.textContent=start+range;p.textContent=(r.count||1)+' movement'+((r.count||1)===1?'':'s')+(r.count>1?' · manual total':'')}
+else{h.textContent=start+range;p.textContent='Movement session · '+countIn(model().movements,r.start,r.end??now())+' movements'+(validTime(r.end)?'':' · active')}
+d.append(h,p);li.append(d);const controls=document.createElement('div');controls.className='row';if(r.type==='contraction'&&!validTime(r.end)&&!r.unknown)controls.append(action('End',()=>add('finish',{target:r.id,end:now()})));else if(r.type!=='sessionStart')controls.append(action('Edit',()=>openManual(r.type,r)));if(r.type==='sessionStart'&&!validTime(r.end))controls.append(action('End',()=>add('sessionEnd',{target:r.id,end:now()})));controls.append(action('×',()=>{if(confirm('Remove this record from the tracker? It may remain in Git history.'))add('delete',{target:r.id})}));controls.lastChild.setAttribute('aria-label','Remove record');li.append(controls);el.append(li)}}
+function render(){const {contractions:c,movements:m,sessions:s}=model(), t=now(), last=c.at(-1), active=latestOpen(c.filter(e=>!e.unknown)), recent=c.filter(e=>e.start>=t-3600000&&e.start<=t), durations=recent.filter(e=>validTime(e.end)).map(e=>e.end-e.start), gaps=recent.slice(1).map(e=>e.gap);
+$('avgGap').textContent=duration(avg(gaps));$('avgDuration').textContent=duration(avg(durations));$('lastHour').textContent=recent.length;$('contractionBtn').textContent=active?'End contraction':'Start contraction';$('contractionBtn').classList.toggle('active',!!active);$('dial').classList.toggle('on',!!active);$('timerLabel').textContent=active?'Contraction in progress':last?'Since last contraction started':'Ready to record';$('timerSub').textContent=active?'Tap when tightening ends':last?'Waiting for next contraction':'Start when tightening begins';$('overlapWarning').hidden=c.filter(e=>!validTime(e.end)&&!e.unknown).length<2;
+const session=latestOpen(s), day=new Date();day.setHours(0,0,0,0);let n=countIn(m,session?.start??day.getTime(),t);$('movementCount').textContent=n;$('movementLabel').textContent=session?'Current movement session':"Today's recorded movements";$('movementSub').textContent=session?'Recorded movements · target 10':'Movements';$('movementDots').hidden=!session;$('movementDots').replaceChildren(...Array.from({length:10},(_,i)=>{const d=document.createElement('span');d.className='dot'+(i<n?' filled':'');return d}));$('sessionBtn').textContent=session?'End session':'Start session';$('undoMovement').disabled=!m.length;
+list($('recent'),[...c].reverse(),5);list($('movementRecent'),[...m].reverse(),5);let all=[...c,...m,...s].sort((a,b)=>b.start-a.start);let filter=$('historyFilter').value;if(filter!=='all')all=all.filter(e=>e.type===(filter==='session'?'sessionStart':filter));list($('historyList'),all,1000);
+$('careLink').replaceChildren();if(store.settings.phone){const a=document.createElement('a');a.href='tel:'+store.settings.phone.replace(/[^+0-9]/g,'');a.textContent='Call Labor & Delivery';$('careLink').append(a)}tick();}
+function tick(){const {contractions:c,sessions:s}=model(), active=latestOpen(c.filter(e=>!e.unknown)), last=c.at(-1), session=latestOpen(s);$('timer').textContent=clock(now()-(active?.start??last?.start??now()));$('movementTimer').textContent=session?clock(now()-session.start)+' elapsed':''}
+function selectTab(name){tab=name;for(const b of document.querySelectorAll('[data-tab]')){b.setAttribute('aria-selected',String(b.dataset.tab===name));$(b.dataset.tab).hidden=b.dataset.tab!==name}render()}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));document.querySelectorAll('[data-open-history]').forEach(b=>b.onclick=()=>{$('historyFilter').value='contraction';selectTab('history')});$('historyFilter').onchange=render;
+$('contractionBtn').onclick=()=>{const a=latestOpen(model().contractions.filter(e=>!e.unknown));a?add('finish',{target:a.id,end:now()}):add('contraction',{start:now(),end:null,unknown:false})};
+$('movementBtn').onclick=()=>add('movement',{start:now(),end:null,count:1});$('undoMovement').onclick=()=>{let r=model().movements.at(-1);if(r&&confirm('Undo last movement record?'))add('delete',{target:r.id})};
+$('sessionBtn').onclick=()=>{let s=latestOpen(model().sessions);s?add('sessionEnd',{target:s.id,end:now()}):add('sessionStart',{start:now()})};
+function localInput(t){let d=new Date(t),pad=v=>String(v).padStart(2,'0');return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())}
+function openManual(type,r=null){manualType=type;editing=r;$('manualTitle').textContent=(r?'Edit ':'Add ')+(type==='contraction'?'contraction':'movement total');$('manualStart').value=localInput(r?.start??now());$('manualEnd').value=validTime(r?.end)?localInput(r.end):'';$('countField').hidden=type!=='movement';$('intensityField').hidden=type!=='contraction';$('manualCount').value=r?.count??1;$('intensity').value=r?.intensity??'';$('manualError').textContent='';$('manual').showModal()}
+$('manualContraction').onclick=()=>openManual('contraction');$('manualMovement').onclick=()=>openManual('movement');
+$('manualForm').onsubmit=e=>{e.preventDefault();const readTime=(input,original)=>validTime(original)&&input.value&&new Date(input.value).getTime()===Math.floor(original/1000)*1000?original:new Date(input.value).getTime();
+const start=readTime($('manualStart'),editing?.start),end=$('manualEnd').value?readTime($('manualEnd'),editing?.end):null,count=Number($('manualCount').value);if(!validTime(start)||start>now()+60000||(end!==null&&(!validTime(end)||end<start||end>now()+60000))||(manualType==='movement'&&(!Number.isInteger(count)||count<1||count>999))){$('manualError').textContent='Enter valid past times, with end after start, and a positive count.';return}const data={start,end,unknown:manualType==='contraction'&&end===null,count:manualType==='movement'?count:undefined,intensity:$('intensity').value};if(editing){add('edit',{target:editing.id,...data})}else add(manualType,data);$('manual').close()};
+$('batchBtn').onclick=()=>{$('batchDate').value=localInput(now()).slice(0,10);$('batchTimes').value='';$('batchError').textContent='';$('batch').showModal()};
+$('batchForm').onsubmit=e=>{e.preventDefault();const day=$('batchDate').value,parts=$('batchTimes').value.trim().split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean),times=[];if(!parts.length){$('batchError').textContent='Enter at least one start time.';return}for(const p of parts){const m=p.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?\s*(am|pm)?$/i);if(!m){$('batchError').textContent='Invalid time: '+p;return}let hr=Number(m[1]),min=Number(m[2]),sec=Number(m[3]||0);if(m[4]){if(hr<1||hr>12){$('batchError').textContent='Invalid hour: '+p;return}hr=hr%12+(m[4].toLowerCase()==='pm'?12:0)}if(hr>23||min>59||sec>59){$('batchError').textContent='Invalid time: '+p;return}let t=new Date(day+'T'+[hr,min,sec].map(v=>String(v).padStart(2,'0')).join(':')).getTime();if(!validTime(t)||t>now()+60000){$('batchError').textContent='Use past times only: '+p;return}times.push(t)}const existing=new Set(model().contractions.map(r=>r.start));const added=[...new Set(times)].filter(t=>!existing.has(t)).map(start=>({id:uuid(),at:now(),type:'contraction',start,end:null,unknown:true}));store.events=merge(store.events,added);const saved=persist();render();$('batch').close();if(saved)$('toast').textContent=added.length?added.length+' contraction start'+(added.length===1?'':'s')+' saved.':'These start times are already recorded.';if(connected)sync()};
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());$('settingsBtn').onclick=()=>{$('timestamps').checked=store.settings.timestamps;$('phone').value=store.settings.phone;$('settings').showModal()};$('timestamps').onchange=()=>{store.settings.timestamps=$('timestamps').checked;persist();render()};$('phone').onchange=()=>{store.settings.phone=$('phone').value;persist();render()};
+function setStatus(msg,ok=false){$('syncStatus').textContent=msg;$('syncStatus').classList.toggle('ok',ok)}
+const enc=new TextEncoder(),dec=new TextDecoder(), PAIR='bloom-pair-v2';
+const to64=bytes=>{let out='';for(let i=0;i<bytes.length;i+=8192)out+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(out).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const from64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
+const digest=async(label,seed)=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(label+':'+seed)));
+const authFor=async seed=>to64(await digest('bloom-auth-v1',seed));
+const keyFor=async seed=>crypto.subtle.importKey('raw',await digest('bloom-encrypt-v1',seed),'AES-GCM',false,['encrypt','decrypt']);
+const FAMILY_URL='https://bloom-family-sync-vudh1.resilientfudge65.chatgpt.site/sync';
+const FAMILY_ID='AhIOtkB6tNSznIMUKVizTfsSd7I9JjFbOh4_bOHZp2s';
+const APP_ROOT=new URL('./',location.href);
+const INSTALL_COOKIE='bloom_install_v1', INSTALL_PATH=APP_ROOT.pathname+'.bloom-install-key/';
+const standalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function privateLink(p){
+ const url=new URL(APP_ROOT);url.hash=new URLSearchParams({family:p.seed}).toString();return url.href;
+}
+// iOS copies cookies, not localStorage, at Home Screen installation.
+// Scope the short-lived handoff to a virtual path never fetched by the app.
+// Synchronously change the document URL only for cookie access; no navigation.
+function installCookie(value){
+ const original=location.href,state=history.state;
+ try{
+  history.replaceState(state,'',INSTALL_PATH);
+  if(value!==undefined){
+   document.cookie=INSTALL_COOKIE+'='+encodeURIComponent(value)+'; Path='+INSTALL_PATH+'; Max-Age='+(value?604800:0)+'; Secure; SameSite=Strict';
+  }
+  const raw=document.cookie.split(';').map(v=>v.trim()).find(v=>v.startsWith(INSTALL_COOKIE+'='));
+  return raw?decodeURIComponent(raw.slice(INSTALL_COOKIE.length+1)):null;
+ }catch{return null}finally{
+  if(location.href!==original)history.replaceState(state,'',original);
+ }
+}
+async function bootPair(){
+ try{
+  const params=new URLSearchParams(location.hash.slice(1));
+  const supplied=params.get('family');
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(PAIR)||'null')}catch{}
+  const seed=supplied||saved?.seed||installCookie();
+  if(!seed){
+   if(standalone())$('familyHint').textContent='This installed app has no family key yet. Open your private link in Safari and add Bloom to Home Screen again, or paste the private link below without deleting any local records.';
+   return;
+  }
+  if(to64(await digest('bloom-family-id',seed))!==FAMILY_ID){
+   if(supplied)throw Error('This family link is invalid.');
+   return;
+  }
+  pairing={seed,auth:await authFor(seed),key:await keyFor(seed)};
+  connected=true;store.settings.dataset='encrypted-data:'+pairing.auth;
+  persist();
+  let keySaved=false;
+  try{
+   localStorage.setItem(PAIR,JSON.stringify({seed}));
+   keySaved=JSON.parse(localStorage.getItem(PAIR)||'null')?.seed===seed;
+   localStorage.removeItem('bloom-direct-token-v1');
+  }catch{/* Keep the private URL available as a fallback. */}
+  if(!supplied)history.replaceState(null,'',privateLink(pairing));
+  const handoffReady=!standalone()&&ios()?installCookie(seed)===seed:false;
+  if(standalone()&&keySaved)installCookie('');
+  $('pairShortcut').hidden=true;
+  $('familyHint').textContent=standalone()?'This Home Screen app automatically shares records with your family.':handoffReady?'Family sync is enabled. You can now add Bloom to your iPhone Home Screen from Safari.':'This browser automatically shares records with your family.';
+  $('copyLink').hidden=false;await sync();
+ }catch(e){$('connectError').textContent=e.message;setStatus('Check family link')}
+}
+$('pairShortcut').onsubmit=async event=>{
+ event.preventDefault();
+ try{
+  const url=new URL($('familyLink').value.trim());
+  const seed=new URLSearchParams(url.hash.slice(1)).get('family');
+  if(url.origin!==location.origin||!seed||to64(await digest('bloom-family-id',seed))!==FAMILY_ID)throw Error();
+  $('familyLink').value='';
+  history.replaceState(null,'',privateLink({seed}));
+  await bootPair();
+ }catch{$('connectError').textContent='Paste the full private Bloom link, including #family=.'}
+};
+window.addEventListener('hashchange',bootPair);
+async function encryptEvents(events){const iv=crypto.getRandomValues(new Uint8Array(12)),ciphertext=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('bloom-data-v1')},pairing.key,enc.encode(JSON.stringify({version:1,events}))));return {version:1,iv:to64(iv),ciphertext:to64(ciphertext)}}
+async function decryptEvents(v){if(v.version!==1||typeof v.iv!=='string'||typeof v.ciphertext!=='string')throw Error('Unexpected encrypted format.');let plaintext;try{plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv:from64(v.iv),additionalData:enc.encode('bloom-data-v1')},pairing.key,from64(v.ciphertext))}catch{throw Error('Incorrect encryption key or damaged data. Refusing to overwrite.')}const data=JSON.parse(dec.decode(plaintext));if(data.version!==1||!Array.isArray(data.events))throw Error('Unexpected record format.');return data.events}
+async function gateway(method,body){const r=await fetch(FAMILY_URL,{method,cache:'no-store',headers:{Authorization:'Bearer '+pairing.auth,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000)});let data;try{data=await r.json()}catch{}return {r,data}}
+async function sync(){if(!connected||!pairing)return;if(busy){queued=true;return}busy=true;setStatus('Syncing…');$('connectError').textContent='';try{for(let attempt=0;attempt<4;attempt++){const {r,data}=await gateway('GET');if(r.status===409)continue;if(!r.ok)throw Error(data?.error||'Gateway read failed ('+r.status+').');if(!data||!('encrypted'in data)||!('sha'in data))throw Error('Invalid gateway response.');const remote=data.encrypted?await decryptEvents(data.encrypted):[];const combined=merge(store.events,remote);store.events=combined;persist();render();if(data.encrypted&&combined.length===remote.length&&combined.every((e,i)=>JSON.stringify(e)===JSON.stringify(remote[i]))){setStatus(storageFailed?'Storage error':'Synced',!storageFailed);return}
+ const encrypted=await encryptEvents(combined);const result=await gateway('PUT',{sha:data.sha,encrypted});if(result.r.ok){setStatus(storageFailed?'Storage error':'Synced',!storageFailed);return}if(result.r.status!==409)throw Error(result.data?.error||'Gateway write failed ('+result.r.status+').')}
+ throw Error('Concurrent changes; will retry.')}catch(e){setStatus(storageFailed?'Storage error':'Sync pending');$('connectError').textContent=e.message}finally{busy=false;if(queued){queued=false;queueMicrotask(sync)}}}
+$('copyLink').onclick=async()=>{if(!pairing){$('connectError').textContent='No paired link yet.';return}try{await navigator.clipboard.writeText(privateLink(pairing));$('connectError').textContent='Private link copied. Share only with your trusted device.'}catch{$('connectError').textContent='Clipboard unavailable.'}};
+$('resetLocal').onclick=()=>{if(busy)return;if(confirm('Reset local records and connection? Export first if needed. Remote Git history will remain.')){connected=false;pairing=null;history.replaceState(null,'',location.pathname);$('pairShortcut').hidden=false;localStorage.removeItem(PAIR);installCookie('');$('copyLink').hidden=true;$('familyHint').textContent='Open your private family link to reconnect.';store={events:[],settings:{timestamps:true,phone:'',dataset:''}};persist(true);setStatus('On this device');$('settings').close();render()}};
+function csv(){const {contractions:c,movements:m,sessions:s}=model();let rows=[['type','start','end','duration_seconds','frequency_seconds','movement_count','intensity']];for(const r of [...c,...m,...s].sort((a,b)=>a.start-b.start))rows.push([r.type,new Date(r.start).toISOString(),validTime(r.end)?new Date(r.end).toISOString():'',r.type==='contraction'&&validTime(r.end)?(r.end-r.start)/1000:'',r.gap!=null?r.gap/1000:'',r.type==='movement'?r.count:r.type==='sessionStart'?countIn(m,r.start,r.end??now()):'',r.intensity||'']);return rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n')}
+function parseRestoreCSV(input){
+ const lines=input.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
+ if(lines.length>5001)throw Error('Too many rows.');
+ const fields=line=>{const result=[];let pos=0;while(pos<=line.length){if(line[pos]==='"'){let v='',closed=false;pos++;while(pos<line.length){const c=line[pos++];if(c==='"'){if(line[pos]==='"'){v+='"';pos++;}else{closed=true;break;}}else v+=c;}if(!closed||(pos<line.length&&line[pos]!==','))throw Error('Malformed CSV field.');result.push(v);}else{let end=line.indexOf(',',pos);if(end<0)end=line.length;result.push(line.slice(pos,end));pos=end;}if(pos===line.length)break;pos++;}return result;};
+ const header=fields(lines.shift()||'');const expected=['type','start','end','duration_seconds','frequency_seconds','movement_count','intensity'];
+ if(header.join(',')!==expected.join(','))throw Error('Choose a Bloom CSV export or recovery file.');
+ return lines.filter(Boolean).map((line,i)=>{const [type,a,b,,,count,intensity]=fields(line);const start=Date.parse(a),end=b?Date.parse(b):null,n=Number(count);if(!['contraction','movement','sessionStart'].includes(type)||!validTime(start)||start>now()+60000||(end!==null&&(!validTime(end)||end<start||end>now()+60000))||(type==='movement'&&(!Number.isInteger(n)||n<1||n>999)))throw Error('Invalid record on CSV line '+(i+2));return {type,start,end,...(type==='contraction'?{unknown:end===null,intensity:intensity||''}:type==='movement'?{count:n}:{})};});
+}
+function planRestore(rows,current){
+ const existing=[...current.contractions,...current.movements,...current.sessions],added=[];let skipped=0,overlap=0;
+ for(const r of rows){
+  const all=[...existing,...added];
+  if(all.some(e=>e.type===r.type&&e.start===r.start&&(r.type!=='movement'||(e.end??null)===(r.end??null)))){skipped++;continue;}
+  if(r.type==='contraction'&&r.unknown&&all.some(e=>e.type==='contraction'&&Math.floor(e.start/60000)===Math.floor(r.start/60000))){skipped++;continue;}
+  if(r.type==='movement'&&all.some(e=>e.type==='movement'&&(r.start<=(e.end??e.start)&&e.start<=(r.end??r.start)))){overlap++;continue;}
+  added.push(r);
+ }return {added,skipped,overlap};
+}
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=async()=>{
+ const input=$('importFile'),file=input.files?.[0];input.value='';if(!file)return;
+ try{
+  if(file.size>2000000)throw Error('File too large.');
+  const rows=parseRestoreCSV(await file.text());
+  if(connected){await sync();if($('syncStatus').textContent!=='Synced')throw Error('Wait for family sync before restoring to avoid duplicate records.');}
+  const {added,skipped,overlap}=planRestore(rows,model());
+  const note=added.length+' missing records; '+skipped+' already present; '+overlap+' overlapping movement records skipped for manual review.';
+  if(!added.length){$('toast').textContent=note;return;}
+  if(!confirm(note+' Restore missing records without replacing existing history?'))return;
+  const events=added.flatMap(r=>{const id=uuid();if(r.type==='sessionStart'){const {end,...rest}=r;return [{...rest,id,at:now()},...(end===null?[]:[{id:uuid(),at:now(),type:'sessionEnd',target:id,end}])];}return [{...r,id,at:now()}];});
+  store.events=merge(store.events,events);persist();render();$('toast').textContent=note;if(connected)sync();
+ }catch(e){$('toast').textContent='Restore not completed: '+e.message;}
+};
+$('exportBtn').onclick=()=>{let url=URL.createObjectURL(new Blob([csv()],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='bloom-records-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('copyBtn').onclick=async()=>{const {contractions:c,movements:m}=model(),t=now(),recent=c.filter(e=>e.start>=t-3600000&&e.start<=t);let summary='Labor tracker — '+full(t)+'\nLast hour: '+recent.length+' contractions\n'+recent.map(r=>full(r.start)+' | duration '+(validTime(r.end)?duration(r.end-r.start):'unknown')+' | frequency '+duration(r.gap)).join('\n')+'\nRecent movement records:\n'+m.slice(-10).map(r=>full(r.start)+(validTime(r.end)?' – '+time(r.end):'')+': '+r.count).join('\n');try{await navigator.clipboard.writeText(summary);$('toast').textContent='Summary copied.'}catch{$('toast').textContent='Clipboard unavailable. Use CSV export.'}};
+window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{const other=JSON.parse(e.newValue);if(other.settings.dataset===store.settings.dataset){store.events=merge(store.events,other.events);render()}}catch{}}});
+window.addEventListener('online',()=>{if(connected)sync()});document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();if(connected)sync()}});setInterval(tick,500);setInterval(()=>{if(!document.hidden){render();if(connected)sync()}},10000);render();bootPair();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});</script></body></html>
