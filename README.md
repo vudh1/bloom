@@ -3,7 +3,7 @@
 A small, dependency-free mobile labor and fetal movement recording web app. No medical diagnosis or monitoring.
 
 ## Deploy
-Open **Settings → Pages → Build and deployment** for this repository. Select **Deploy from a branch**, branch **main**, folder **/(root)**, and Save. Expected site: https://vudh1.github.io/constraction-timer/ . After the first successful HTTPS load, the service worker caches the app shell for offline use. On iPhone, use Safari → Share → Add to Home Screen. Offline storage is best-effort and can be cleared by the OS or browser; export important records.
+Open **Settings → Pages → Build and deployment** for this repository. Select **Deploy from a branch**, branch **main**, folder **/(root)**, and Save. Expected site: https://vudh1.github.io/bloom/ . After the first successful HTTPS load, the service worker caches the app shell for offline use. On iPhone, use Safari → Share → Add to Home Screen. Offline storage is best-effort and can be cleared by the OS or browser; export important records.
 
 ## Family sync
 
@@ -23,3 +23,8 @@ Contact the maternity care team when labor is suspected, especially if a C-secti
 
 ## Limitations
 GitHub is not a real-time database, and browser timers can suspend when the screen locks. Elapsed time is recalculated from timestamps on resume. Records are stored on the device and as encrypted snapshots in public Git history if sync is enabled; no claim of medical-grade security or reliability
+
+
+## Migration notes
+
+Bloom uses the same hosted sync gateway and family key as the original tracker. Open the new app with the fragment from your existing private link; local browser records do not automatically move between installed apps. Keep the old app and repository until the new app shows all records and the new encrypted backup is verified. The hosted gateway's own recovery configuration may still reference the original repository. The legacy Worker is retained for reference, not deployed by this migration.
