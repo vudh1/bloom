@@ -8,7 +8,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 SOURCE = 'https://bloom-family-sync-vudh1.resilientfudge65.chatgpt.site/snapshot'
-TARGET = 'https://api.github.com/repos/vudh1/constraction-timer/contents/bloom-family.enc.json'
+TARGET = 'https://api.github.com/repos/vudh1/bloom/contents/bloom-family.enc.json'
 
 
 def read(request):
