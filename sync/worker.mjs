@@ -1,7 +1,7 @@
 // Fixed-path GitHub sync gateway. Store GITHUB_TOKEN and SYNC_AUTH as Worker secrets.
 // The browser encrypts and decrypts; the gateway never receives the encryption key.
 const ORIGIN='https://vudh1.github.io';
-const CONTENTS_URL='https://api.github.com/repos/vudh1/constraction-timer/contents/bloom-events.enc.json';
+const CONTENTS_URL='https://api.github.com/repos/vudh1/bloom/contents/bloom-family.enc.json';
 const BRANCH='data', LIMIT=750000;
 const baseHeaders={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, PUT, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Cache-Control':'no-store','Vary':'Origin','Content-Type':'application/json'};
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:baseHeaders});
@@ -18,7 +18,7 @@ export default {async fetch(req,env){
  try{
  if(req.method==='GET'){
   const r=await fetch(CONTENTS_URL+'?ref='+BRANCH,{headers:headers(env),cache:'no-store'});
-  if(r.status===404){const check=await fetch('https://api.github.com/repos/vudh1/constraction-timer/branches/'+BRANCH,{headers:headers(env)});if(!check.ok)return reply({error:'Data branch unavailable'},502);return reply({sha:null,encrypted:null})}
+  if(r.status===404)return reply({error:'Existing encrypted snapshot missing; recovery required'},503);
   if(!r.ok)return reply({error:'GitHub read failed'},502);
   const d=await r.json();const encrypted=JSON.parse(atob(d.content.replace(/\s/g,'')));if(!envelope(encrypted))return reply({error:'Unexpected data format'},409);
   return reply({sha:d.sha,encrypted});
@@ -27,7 +27,7 @@ export default {async fetch(req,env){
   if(Number(req.headers.get('Content-Length')||0)>LIMIT+500)return reply({error:'Record limit exceeded'},413);
   const body=await req.text();if(body.length>LIMIT+500)return reply({error:'Record limit exceeded'},413);
   const {sha,encrypted}=JSON.parse(body);
-  if(!envelope(encrypted)||!(sha===null||typeof sha==='string'&&/^[a-f0-9]{40}$/.test(sha)))return reply({error:'Invalid encrypted payload'},400);
+  if(!envelope(encrypted)||!(typeof sha==='string'&&/^[a-f0-9]{40}$/.test(sha)))return reply({error:'Invalid encrypted payload'},400);
   const payload={message:'Update encrypted tracker records',branch:BRANCH,content:btoa(JSON.stringify(encrypted))};if(sha)payload.sha=sha;
   const r=await fetch(CONTENTS_URL,{method:'PUT',headers:headers(env),body:JSON.stringify(payload)});
   if([409,422].includes(r.status))return reply({error:'Concurrent update'},409);
