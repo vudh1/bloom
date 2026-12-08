@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f7f6ef"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="referrer" content="no-referrer"><link rel="manifest" href="./manifest.webmanifest?v=7"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<meta name="referrer" content="no-referrer"><link rel="manifest" href="./manifest.webmanifest?v=6"><link rel="icon" href="./icon.svg" type="image/svg+xml">
 <title>Bloom • Labor tracker</title>
 <style>
 :root{color-scheme:light dark;--bg:#f7f6ef;--card:#fffefa;--ink:#30443a;--muted:#68786d;--line:#e2e5db;--soft:#edf0e8;--accent:#456c55;--danger:#a34e3c;--warn:#f4e8d8;--shadow:0 8px 30px #233e2b08;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -27,7 +27,7 @@
 <button id="movementBtn" class="primary">+ Record movement</button><div class="row between"><button id="undoMovement" class="link">Undo last</button><button id="sessionBtn">Start session</button></div><button id="manualMovement" class="link">+ Add movement total</button>
 </div><div class="notice">If your baby moves less than usual or their usual pattern changes, contact your maternity care team immediately. Do not wait to finish counting.</div><div class="card"><h2>Recent movements</h2><ul class="entries" id="movementRecent"></ul></div>
 </section>
-<section id="history" class="stack" hidden><div class="card stack"><div class="row between"><h2>Recorded history</h2><select id="historyFilter" aria-label="Filter history" style="width:auto"><option value="all">All</option><option value="contraction">Contractions</option><option value="movement">Movements</option><option value="session">Sessions</option></select></div><div class="row"><button id="exportBtn">Export CSV</button><button id="copyBtn">Copy summary</button><button id="importBtn">Restore CSV</button><input id="importFile" type="file" accept=".csv,text/csv" hidden></div><ul id="historyList" class="entries"></ul></div></section>
+<section id="history" class="stack" hidden><div class="card stack"><div class="row between"><h2>Recorded history</h2><select id="historyFilter" aria-label="Filter history" style="width:auto"><option value="all">All</option><option value="contraction">Contractions</option><option value="movement">Movements</option><option value="session">Sessions</option></select></div><div class="row"><button id="exportBtn">Export CSV</button><button id="copyBtn">Copy summary</button></div><ul id="historyList" class="entries"></ul></div></section>
 <div id="toast" role="status"></div>
 <div class="notice"><strong>Care first.</strong> This is a recording tool, not a medical monitor. Follow your care team's instructions. Contact Labor & Delivery promptly for possible labor, water breaking, bleeding, or reduced movements; seek emergency care for severe symptoms. <span id="careLink"></span></div>
 <footer>Private by design · Works offline after first successful load</footer>
@@ -47,7 +47,7 @@ const $=id=>document.getElementById(id), KEY='bloom-v1';
 let store;try{store=JSON.parse(localStorage.getItem(KEY)||'null')}catch{}store=store&&Array.isArray(store.events)?store:{events:[],settings:{timestamps:true,phone:'',repo:'',branch:'main',dataset:''}};store.settings={timestamps:true,phone:'',repo:'',branch:'main',dataset:'',...store.settings};
 let pairing=null,connected=false,busy=false,queued=false,manualType='contraction',editing=null,tab='contractions',storageFailed=false;
 const now=()=>Date.now(), uuid=()=>crypto.randomUUID(), validTime=t=>Number.isFinite(t)&&t>=0&&t<=8640000000000000;
-function persist(replace=false){try{if(!replace){const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(Array.isArray(saved?.events)&&(!saved.settings?.dataset||!store.settings.dataset||saved.settings.dataset===store.settings.dataset))store.events=merge(saved.events,store.events)}localStorage.setItem(KEY,JSON.stringify(store));storageFailed=false;return true}catch{storageFailed=true;$('toast').textContent='Local storage unavailable. Export your records now.';return false}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(store));storageFailed=false;return true}catch{storageFailed=true;$('toast').textContent='Local storage unavailable. Export your records now.';return false}}
 function merge(a,b){const m=new Map;for(const e of [...a,...b])if(e&&typeof e.id==='string'&&validTime(e.at)&&typeof e.type==='string')m.set(e.id,e);return [...m.values()].sort((x,y)=>x.at-y.at||x.id.localeCompare(y.id))}
 function add(type,data={}){const e={id:uuid(),at:now(),type,...data};store.events=merge(store.events,[e]);persist();render();if(connected)sync();return e}
 let modeledEvents, cachedModel;
@@ -177,41 +177,8 @@ async function sync(){if(!connected||!pairing)return;if(busy){queued=true;return
  const encrypted=await encryptEvents(combined);const result=await gateway('PUT',{sha:data.sha,encrypted});if(result.r.ok){setStatus(storageFailed?'Storage error':'Synced',!storageFailed);return}if(result.r.status!==409)throw Error(result.data?.error||'Gateway write failed ('+result.r.status+').')}
  throw Error('Concurrent changes; will retry.')}catch(e){setStatus(storageFailed?'Storage error':'Sync pending');$('connectError').textContent=e.message}finally{busy=false;if(queued){queued=false;queueMicrotask(sync)}}}
 $('copyLink').onclick=async()=>{if(!pairing){$('connectError').textContent='No paired link yet.';return}try{await navigator.clipboard.writeText(privateLink(pairing));$('connectError').textContent='Private link copied. Share only with your trusted device.'}catch{$('connectError').textContent='Clipboard unavailable.'}};
-$('resetLocal').onclick=()=>{if(busy)return;if(confirm('Reset local records and connection? Export first if needed. Remote Git history will remain.')){connected=false;pairing=null;history.replaceState(null,'',location.pathname);$('pairShortcut').hidden=false;localStorage.removeItem(PAIR);installCookie('');$('copyLink').hidden=true;$('familyHint').textContent='Open your private family link to reconnect.';store={events:[],settings:{timestamps:true,phone:'',dataset:''}};persist(true);setStatus('On this device');$('settings').close();render()}};
+$('resetLocal').onclick=()=>{if(busy)return;if(confirm('Reset local records and connection? Export first if needed. Remote Git history will remain.')){connected=false;pairing=null;history.replaceState(null,'',location.pathname);$('pairShortcut').hidden=false;localStorage.removeItem(PAIR);installCookie('');$('copyLink').hidden=true;$('familyHint').textContent='Open your private family link to reconnect.';store={events:[],settings:{timestamps:true,phone:'',dataset:''}};persist();setStatus('On this device');$('settings').close();render()}};
 function csv(){const {contractions:c,movements:m,sessions:s}=model();let rows=[['type','start','end','duration_seconds','frequency_seconds','movement_count','intensity']];for(const r of [...c,...m,...s].sort((a,b)=>a.start-b.start))rows.push([r.type,new Date(r.start).toISOString(),validTime(r.end)?new Date(r.end).toISOString():'',r.type==='contraction'&&validTime(r.end)?(r.end-r.start)/1000:'',r.gap!=null?r.gap/1000:'',r.type==='movement'?r.count:r.type==='sessionStart'?countIn(m,r.start,r.end??now()):'',r.intensity||'']);return rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n')}
-function parseRestoreCSV(input){
- const lines=input.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
- if(lines.length>5001)throw Error('Too many rows.');
- const fields=line=>{const result=[];let pos=0;while(pos<=line.length){if(line[pos]==='"'){let v='',closed=false;pos++;while(pos<line.length){const c=line[pos++];if(c==='"'){if(line[pos]==='"'){v+='"';pos++;}else{closed=true;break;}}else v+=c;}if(!closed||(pos<line.length&&line[pos]!==','))throw Error('Malformed CSV field.');result.push(v);}else{let end=line.indexOf(',',pos);if(end<0)end=line.length;result.push(line.slice(pos,end));pos=end;}if(pos===line.length)break;pos++;}return result;};
- const header=fields(lines.shift()||'');const expected=['type','start','end','duration_seconds','frequency_seconds','movement_count','intensity'];
- if(header.join(',')!==expected.join(','))throw Error('Choose a Bloom CSV export or recovery file.');
- return lines.filter(Boolean).map((line,i)=>{const [type,a,b,,,count,intensity]=fields(line);const start=Date.parse(a),end=b?Date.parse(b):null,n=Number(count);if(!['contraction','movement','sessionStart'].includes(type)||!validTime(start)||start>now()+60000||(end!==null&&(!validTime(end)||end<start||end>now()+60000))||(type==='movement'&&(!Number.isInteger(n)||n<1||n>999)))throw Error('Invalid record on CSV line '+(i+2));return {type,start,end,...(type==='contraction'?{unknown:end===null,intensity:intensity||''}:type==='movement'?{count:n}:{})};});
-}
-function planRestore(rows,current){
- const existing=[...current.contractions,...current.movements,...current.sessions],added=[];let skipped=0,overlap=0;
- for(const r of rows){
-  const all=[...existing,...added];
-  if(all.some(e=>e.type===r.type&&e.start===r.start&&(r.type!=='movement'||(e.end??null)===(r.end??null)))){skipped++;continue;}
-  if(r.type==='contraction'&&r.unknown&&all.some(e=>e.type==='contraction'&&Math.floor(e.start/60000)===Math.floor(r.start/60000))){skipped++;continue;}
-  if(r.type==='movement'&&all.some(e=>e.type==='movement'&&(r.start<=(e.end??e.start)&&e.start<=(r.end??r.start)))){overlap++;continue;}
-  added.push(r);
- }return {added,skipped,overlap};
-}
-$('importBtn').onclick=()=>$('importFile').click();
-$('importFile').onchange=async()=>{
- const input=$('importFile'),file=input.files?.[0];input.value='';if(!file)return;
- try{
-  if(file.size>2000000)throw Error('File too large.');
-  const rows=parseRestoreCSV(await file.text());
-  if(connected){await sync();if($('syncStatus').textContent!=='Synced')throw Error('Wait for family sync before restoring to avoid duplicate records.');}
-  const {added,skipped,overlap}=planRestore(rows,model());
-  const note=added.length+' missing records; '+skipped+' already present; '+overlap+' overlapping movement records skipped for manual review.';
-  if(!added.length){$('toast').textContent=note;return;}
-  if(!confirm(note+' Restore missing records without replacing existing history?'))return;
-  const events=added.flatMap(r=>{const id=uuid();if(r.type==='sessionStart'){const {end,...rest}=r;return [{...rest,id,at:now()},...(end===null?[]:[{id:uuid(),at:now(),type:'sessionEnd',target:id,end}])];}return [{...r,id,at:now()}];});
-  store.events=merge(store.events,events);persist();render();$('toast').textContent=note;if(connected)sync();
- }catch(e){$('toast').textContent='Restore not completed: '+e.message;}
-};
 $('exportBtn').onclick=()=>{let url=URL.createObjectURL(new Blob([csv()],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='bloom-records-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('copyBtn').onclick=async()=>{const {contractions:c,movements:m}=model(),t=now(),recent=c.filter(e=>e.start>=t-3600000&&e.start<=t);let summary='Labor tracker — '+full(t)+'\nLast hour: '+recent.length+' contractions\n'+recent.map(r=>full(r.start)+' | duration '+(validTime(r.end)?duration(r.end-r.start):'unknown')+' | frequency '+duration(r.gap)).join('\n')+'\nRecent movement records:\n'+m.slice(-10).map(r=>full(r.start)+(validTime(r.end)?' – '+time(r.end):'')+': '+r.count).join('\n');try{await navigator.clipboard.writeText(summary);$('toast').textContent='Summary copied.'}catch{$('toast').textContent='Clipboard unavailable. Use CSV export.'}};
 window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){try{const other=JSON.parse(e.newValue);if(other.settings.dataset===store.settings.dataset){store.events=merge(store.events,other.events);render()}}catch{}}});
