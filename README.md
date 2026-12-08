@@ -27,4 +27,4 @@ GitHub is not a real-time database, and browser timers can suspend when the scre
 
 ## Migration notes
 
-Bloom uses the same hosted sync gateway and family key as the original tracker. Open the new app with the fragment from your existing private link; local browser records do not automatically move between installed apps. Keep the old app and repository until the new app shows all records and the new encrypted backup is verified. The hosted gateway's own recovery configuration may still reference the original repository. The legacy Worker is retained for reference, not deployed by this migration.
+Bloom uses the same hosted sync gateway and family key as the original tracker. Open the new app with the fragment from your existing private link; local browser records do not automatically move between installed apps. Keep the old app and repository until the new app shows all records and the new encrypted backup is verified. The hosted gateway's own recovery configuration may still reference the original repository. The legacy Worker is retained for reference, not deployed by this migration
