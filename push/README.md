@@ -2,7 +2,19 @@
 
 This optional relay is independent of the live encrypted family-sync gateway. It receives only a separate family-derived authorization secret, opaque event IDs, device IDs, and browser push endpoints. It sends generic, payload-free Web Push; the service worker displays a private lock-screen notification. No contraction or movement data, family seed, sync authentication token, or GitHub token is sent to this relay.
 
-## One-time setup (Cloudflare account owner)
+## Deploy the existing production relay
+
+Use the production Worker named `bloom-family-push`. Its existing secrets stay attached to that Worker. For this repair, skip key generation and secret setup. From the repository root run:
+
+```sh
+npx wrangler@4 deploy --config push/wrangler.toml --keep-vars
+```
+
+For Cloudflare Workers Builds, select branch `main`, root directory `push`, no build command, and deploy command `npx wrangler@4 deploy --config wrangler.toml --keep-vars`. An assets-directory deploy publishes Bloom HTML and leaves the API unavailable. Direct Wrangler deployment bypasses the Cloudflare GitHub App.
+
+A deployed executable returns JSON and HTTP 403 to a direct visit to `/key`. A preflight from the Pages origin returns 204, and a request from that origin with missing or invalid family authorization returns 401. An empty 404 indicates that the request missed the API. Check registration from the paired Home Screen app to exercise authenticated storage. Test other devices sends a real generic notification and leaves records untouched.
+
+## One-time setup for a new relay
 
 Use a local checkout of the current main branch. Install Node.js if needed. Run from the repository root:
 
@@ -38,6 +50,6 @@ Check that both secrets were set successfully. Record the public HTTPS workers.d
 
 - New contraction and movement events are signaled after their encrypted data is confirmed synced. No notifications for edit, delete, finish, CSV restore, or historical sync alone. A batch sends one generic update.
 - The device that records an event is excluded. Push subscriptions are per installation. Existing in-app alerts continue.
-- The relay is optional and the data gateway is never migrated. It accepts only known push-provider HTTPS hosts and refuses redirects. Subscription endpoints and short-lived deduplication IDs reside in Cloudflare Durable Object storage. The relay has a 32-device limit. The client drops unsent signals older than two minutes; signals in memory may be lost if the sender closes before delivery. Browser/push-service delivery is best effort; it is not suitable for urgent medical communication.
+- The relay is optional and the data gateway is never migrated. It accepts only known push-provider HTTPS hosts and refuses redirects. Subscription endpoints and short-lived deduplication IDs reside in Cloudflare Durable Object storage. The relay has a 32-device limit. The client drops unsent signals older than two minutes; pending event IDs survive a reload when local storage is available. A recent ID is sent only after a successful sync confirms it. Temporary provider rejections are retried per recipient while the sender can run. Browser/push-service delivery is best effort; it is not suitable for urgent medical communication.
 - The relay does not have a direct hook into the hosted sync gateway. If the sender is using an old Bloom version, is offline, or is closed before signaling, recipients may not be notified even though records eventually sync. A production gateway-integrated push outbox would be more durable.
-- The relay is deliberately disabled until deployed and configured. Test with real devices before relying on it.
+- A push provider acceptance confirms that the provider received the request. Use a locked receiving device to check display and Focus behavior.
