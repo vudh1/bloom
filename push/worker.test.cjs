@@ -12,7 +12,7 @@ test('Worker routes, family registration, provider requests, retries and storage
   const origin='https://example.org',auth=randomUUID(), dir=await mkdtemp(join(tmpdir(),'bloom-test-'));
   const ids=Array.from({length:4},()=>randomUUID());
   const calls=[], replies=new Map();
-  const options={modules:true,scriptPath:join(__dirname,'worker.mjs'),compatibilityDate:'2026-12-01',
+  const options={modules:true,scriptPath:join(__dirname,'worker.mjs'),compatibilityDate:'2026-08-01',
     bindings:{APP_ORIGIN:origin,PUSH_AUTH:auth,VAPID_SUBJECT:origin,VAPID_PRIVATE_JWK:JSON.stringify(privateKey.export({format:'jwk'}))},
     durableObjects:{FAMILY:{className:'FamilyPush',useSQLite:true}},durableObjectsPersist:dir,
     outboundService:async req=>{
@@ -79,7 +79,7 @@ test('rich notification is encrypted for the receiving subscription and decrypts
   const recipient=createECDH('prime256v1');const ua=recipient.generateKeys(),auth=randomBytes(16);
   const origin='https://example.org',token=randomUUID(),sender=randomUUID(),receiver=randomUUID();
   const received=[];
-  const mf=new Miniflare({modules:true,scriptPath:join(__dirname,'worker.mjs'),compatibilityDate:'2026-12-01',
+  const mf=new Miniflare({modules:true,scriptPath:join(__dirname,'worker.mjs'),compatibilityDate:'2026-08-01',
     bindings:{APP_ORIGIN:origin,PUSH_AUTH:token,VAPID_SUBJECT:origin,VAPID_PRIVATE_JWK:JSON.stringify(privateKey.export({format:'jwk'}))},
     durableObjects:{FAMILY:{className:'FamilyPush',useSQLite:true}},
     outboundService:async req=>{
