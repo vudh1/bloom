@@ -6,7 +6,7 @@ const utf8 = new TextEncoder();
 const base64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
 const decode = value => Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')), c => c.charCodeAt(0));
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
-const release = 'push-20261209-2';
+const release = 'push-20261209-3';
 const kindsAllowed = new Set(['contraction-start','contraction-end','contraction-recorded','movement','edit','delete','session-start','session-end','test','update']);
 const concat = (...parts) => {const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let i=0;for(const p of parts){out.set(p,i);i+=p.length}return out};
 const subURL = sub => typeof sub==='string'?sub:sub?.endpoint;
@@ -138,7 +138,7 @@ export class FamilyPush extends DurableObject {
       const last = await storage.get('test:'+data.device);
       if (Date.now()-last<10000) return json({error:'Wait ten seconds before another test'},429);
       await storage.put('test:'+data.device,Date.now());
-      return json(await this.deliver(targets,[],['test']));
+      return json(await this.deliver(targets,[],[data.target==='self'?'test-self':'test-others']));
     }
     if (path!=='/notify' || !Array.isArray(data.events) || !data.events.length || data.events.length>64 || !data.events.every(uuid))
       return json({error:'Invalid event IDs'},400);

@@ -179,8 +179,8 @@ test('push messages distinguish event categories and preserve old generic alerts
   const handlers={},shown=[];
   const self={addEventListener:(name,fn)=>handlers[name]=fn,registration:{scope:'https://example.org/bloom/',showNotification:async(...args)=>shown.push(args)}};
   vm.runInNewContext(read('sw.js'),{self,URL});
-  for(const kinds of [['contraction-start'],['contraction-end'],['movement','movement'],['edit','delete'],['test'],['invalid']]){
+  for(const kinds of [['contraction-start'],['contraction-end'],['movement','movement'],['edit','delete'],['test'],['test-others'],['test-self'],['invalid']]){
     let promise;handlers.push({data:{json:()=>({kinds})},waitUntil:p=>promise=p});await promise;
   }
-  assert.deepEqual(shown.map(x=>x[1].body),['Contraction started','Contraction ended','New baby movement (×2)','Record updated · Record deleted','Test notification','New family update. Open Bloom to view.']);
+  assert.deepEqual(shown.map(x=>x[1].body),['Contraction started','Contraction ended','New baby movement (×2)','Record updated · Record deleted','Test notification','Test notification from another family device. Push is working.','Test notification on this device. Push is working.','New family update. Open Bloom to view.']);
 });

@@ -106,5 +106,7 @@ test('rich notification is encrypted for the receiving subscription and decrypts
   assert.equal(result.accepted,1,JSON.stringify(result));
   assert.deepEqual(received,[{kinds:['contraction-start','movement']}]);
   assert.equal((await post('/test',{device:sender,target:'others'})).accepted,1);
-  assert.deepEqual(received.at(-1),{kinds:['test']});
+  assert.deepEqual(received.at(-1),{kinds:['test-others']});
+  assert.equal((await post('/test',{device:receiver,target:'self'})).accepted,1);
+  assert.deepEqual(received.at(-1),{kinds:['test-self']});
 });

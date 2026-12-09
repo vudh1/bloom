@@ -12,7 +12,7 @@ npx wrangler@4 deploy --config push/wrangler.toml --keep-vars
 
 For Cloudflare Workers Builds, select branch `main`, root directory `push`, no build command, and deploy command `npx wrangler@4 deploy --config wrangler.toml --keep-vars`. An assets-directory deploy publishes Bloom HTML and leaves the API unavailable. Direct Wrangler deployment bypasses the Cloudflare GitHub App.
 
-A deployed executable returns JSON and HTTP 403 to a direct visit to `/key`. A preflight from the Pages origin returns 204, and a request from that origin with missing or invalid family authorization returns 401. A 503 from the allowed origin indicates a missing runtime setting or binding. An empty 404 indicates that the request missed the API. Check registration from the paired Home Screen app to exercise authenticated storage. Test other devices sends a real notification and leaves records untouched.
+A deployed executable returns JSON and HTTP 403 to a direct visit to `/key`. A preflight from the Pages origin returns 204, and a request from that origin with missing or invalid family authorization returns 401. A 503 from the allowed origin indicates a missing runtime setting or binding. An empty 404 indicates that the request missed the API. Check registration from the paired Home Screen app to exercise authenticated storage. Test other devices sends a real notification labeled as a test from another family device and leaves records untouched.
 
 ## One-time setup for a new relay
 
