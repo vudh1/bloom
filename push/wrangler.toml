@@ -1,0 +1,13 @@
+name = "bloom-family-push"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+[vars]
+APP_ORIGIN = "https://vudh1.github.io"
+# Change to your real contact URI before deployment.
+VAPID_SUBJECT = "https://vudh1.github.io/bloom/"
+[[durable_objects.bindings]]
+name = "FAMILY"
+class_name = "FamilyPush"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["FamilyPush"]
