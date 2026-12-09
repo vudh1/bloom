@@ -1,0 +1,19 @@
+name: Bloom relay regression tests
+on:
+  push:
+    branches: [main]
+    paths: ['push/**', '.github/workflows/push-worker-tests.yml']
+  pull_request:
+    paths: ['push/**', '.github/workflows/push-worker-tests.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix /tmp/bloom-test miniflare@4
+      - run: NODE_PATH=/tmp/bloom-test/node_modules node --test push/worker.test.cjs

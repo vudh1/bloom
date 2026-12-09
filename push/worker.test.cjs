@@ -72,3 +72,39 @@ test('Worker routes, family registration, provider requests, retries and storage
   assert.equal(redirected.errors[0].status,307);
   assert.equal(redirected.accepted,0);
 });
+
+test('rich notification is encrypted for the receiving subscription and decrypts to expected event categories',async t=>{
+  const {createECDH,hkdfSync,createDecipheriv,randomBytes}=require('node:crypto');
+  const {privateKey}=generateKeyPairSync('ec',{namedCurve:'prime256v1'});
+  const recipient=createECDH('prime256v1');const ua=recipient.generateKeys(),auth=randomBytes(16);
+  const origin='https://example.org',token=randomUUID(),sender=randomUUID(),receiver=randomUUID();
+  const received=[];
+  const mf=new Miniflare({modules:true,scriptPath:join(__dirname,'worker.mjs'),compatibilityDate:'2026-12-01',
+    bindings:{APP_ORIGIN:origin,PUSH_AUTH:token,VAPID_SUBJECT:origin,VAPID_PRIVATE_JWK:JSON.stringify(privateKey.export({format:'jwk'}))},
+    durableObjects:{FAMILY:{className:'FamilyPush',useSQLite:true}},
+    outboundService:async req=>{
+      assert.equal(req.headers.get('Content-Encoding'),'aes128gcm');
+      const body=Buffer.from(await req.arrayBuffer()),salt=body.subarray(0,16),len=body[20],as=body.subarray(21,21+len);
+      assert.equal(len,65);assert.equal(body.readUInt32BE(16),4096);
+      const derive=(ikm,salt,info,len)=>Buffer.from(hkdfSync('sha256',ikm,salt,info,len));
+      const info=Buffer.concat([Buffer.from('WebPush: info'),Buffer.from([0]),ua,as]);
+      const ikm=derive(recipient.computeSecret(as),auth,info,32);
+      const cek=derive(ikm,salt,Buffer.concat([Buffer.from('Content-Encoding: aes128gcm'),Buffer.from([0])]),16);
+      const nonce=derive(ikm,salt,Buffer.concat([Buffer.from('Content-Encoding: nonce'),Buffer.from([0])]),12);
+      const cipher=body.subarray(21+len),decipher=createDecipheriv('aes-128-gcm',cek,nonce);
+      decipher.setAuthTag(cipher.subarray(-16));
+      const plain=Buffer.concat([decipher.update(cipher.subarray(0,-16)),decipher.final()]);
+      assert.equal(plain.at(-1),2);
+      received.push(JSON.parse(plain.subarray(0,-1)));
+      return new Response(null,{status:201});
+    }});
+  t.after(()=>mf.dispose());
+  const post=async(path,data)=>(await mf.dispatchFetch('https://relay.invalid'+path,{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+token},body:JSON.stringify(data)})).json();
+  assert((await post('/subscribe',{device:receiver,endpoint:'https://web.push.apple.com/rich',keys:{p256dh:ua.toString('base64url'),auth:auth.toString('base64url')}})).ok);
+  const first=randomUUID(),second=randomUUID();
+  const result=await post('/notify',{device:sender,events:[first,second],kinds:{[first]:'contraction-start',[second]:'movement'}});
+  assert.equal(result.accepted,1,JSON.stringify(result));
+  assert.deepEqual(received,[{kinds:['contraction-start','movement']}]);
+  assert.equal((await post('/test',{device:sender,target:'others'})).accepted,1);
+  assert.deepEqual(received.at(-1),{kinds:['test']});
+});

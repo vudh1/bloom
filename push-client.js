@@ -4,6 +4,16 @@ function pushURL(){try{const u=new URL(window.BLOOM_PUSH_URL);return u.protocol=
 // Receive background push only in an installed app, not an ordinary browser tab.
 function pushSupported(){return standalone()&&'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window}
 function pushDevice(){let id=store.settings.pushDevice;if(!id){id=uuid();store.settings.pushDevice=id;persist()}return id}
+function subscriptionData(device,sub){
+  const data={device,endpoint:sub.endpoint};
+  const pub=sub.getKey?.('p256dh'),auth=sub.getKey?.('auth');
+  if(pub&&auth) data.keys={p256dh:to64(new Uint8Array(pub)),auth:to64(new Uint8Array(auth))};
+  return data;
+}
+function notificationKind(e){
+  if(e.type==='contraction')return e.end!=null||e.unknown?'contraction-recorded':'contraction-start';
+  return ({finish:'contraction-end',movement:'movement',edit:'edit',delete:'delete',sessionStart:'session-start',sessionEnd:'session-end'})[e.type]||'update';
+}
 async function pushRequest(state,path,data) {
   const response=await fetch(state.url+path,{
     method:data?'POST':'GET',cache:'no-store',
@@ -65,7 +75,7 @@ async function preparePush() {
         if(bytes && (bytes.length!==state.key.length || !bytes.every((v,i)=>v===state.key[i]))){
           state.setupResult='Previous push key differs. Tap Register this device to renew it.';
         }else{
-          await pushRequest(state,'/subscribe',{device:state.device,endpoint:state.subscription.endpoint});
+          await pushRequest(state,'/subscribe',subscriptionData(state.device,state.subscription));
           store.settings.backgroundPush=true;
           store.settings.systemAlerts=false;
         }
@@ -134,7 +144,7 @@ async function togglePush(){
       if(!sub?.endpoint)throw Error('Browser returned no push endpoint. Close and reopen Bloom, then retry.');
       state.subscription=sub;
       stage='Registering the subscription with the relay';
-      await pushRequest(state,'/subscribe',{device:state.device,endpoint:sub.endpoint});
+      await pushRequest(state,'/subscribe',subscriptionData(state.device,sub));
       store.settings.backgroundPush=true;
       store.settings.pushOptOut=false;
       store.settings.systemAlerts=false;
@@ -181,7 +191,8 @@ async function flushPush(syncedEvents) {
   if(!ids.length)return;
   pushSending=true;
   try{
-    const result=await pushRequest(state,'/notify',{device:state.device,events:ids});
+    const kinds=Object.fromEntries(syncedEvents.filter(e=>ids.includes(e.id)).map(e=>[e.id,notificationKind(e)]));
+    const result=await pushRequest(state,'/notify',{device:state.device,events:ids,kinds});
     if(state!==pushState)return;
     if(result.ok&&!result.retry){
       ids.forEach(discard);
@@ -220,7 +231,7 @@ async function checkPushStatus() {
       const sub=await state.reg.pushManager.getSubscription();
       const key=sub?.options?.applicationServerKey;
       if(sub?.endpoint && (!key || (key.byteLength===state.key.length && new Uint8Array(key).every((v,i)=>v===state.key[i])))){
-        await pushRequest(state,'/subscribe',{device:state.device,endpoint:sub.endpoint});
+        await pushRequest(state,'/subscribe',subscriptionData(state.device,sub));
         state.subscription=sub;
         store.settings.backgroundPush=true;
         store.settings.systemAlerts=false;

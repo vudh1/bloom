@@ -174,3 +174,13 @@ test('browser mode hides receiving controls while preserving relay status and se
   assert.match(els.pushHint.textContent,/Tap Register/);
   assert.equal(ctx.pushSupported(),true);
 });
+
+test('push messages distinguish event categories and preserve old generic alerts',async()=>{
+  const handlers={},shown=[];
+  const self={addEventListener:(name,fn)=>handlers[name]=fn,registration:{scope:'https://example.org/bloom/',showNotification:async(...args)=>shown.push(args)}};
+  vm.runInNewContext(read('sw.js'),{self,URL});
+  for(const kinds of [['contraction-start'],['contraction-end'],['movement','movement'],['edit','delete'],['test'],['invalid']]){
+    let promise;handlers.push({data:{json:()=>({kinds})},waitUntil:p=>promise=p});await promise;
+  }
+  assert.deepEqual(shown.map(x=>x[1].body),['Contraction started','Contraction ended','New baby movement (×2)','Record updated · Record deleted','Test notification','New family update. Open Bloom to view.']);
+});

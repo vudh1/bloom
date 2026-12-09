@@ -1,6 +1,6 @@
 # Activate background Web Push
 
-This optional relay is independent of the live encrypted family-sync gateway. It receives only a separate family-derived authorization secret, opaque event IDs, device IDs, and browser push endpoints. It sends generic, payload-free Web Push; the service worker displays a private lock-screen notification. No contraction or movement data, family seed, sync authentication token, or GitHub token is sent to this relay.
+This optional relay is independent of the live encrypted family-sync gateway. It receives a separate family-derived authorization secret, opaque event IDs, limited event categories, device IDs, and browser push subscription endpoints and keys. Contextual notifications use RFC 8291 encrypted Web Push; older subscriptions receive generic notifications until refreshed. The relay sees the category (such as contraction start or movement), but no record timestamps, durations, movement totals, family seed, sync authentication token, or GitHub token. Device lock-screen settings control visibility.
 
 ## Deploy the existing production relay
 
@@ -12,7 +12,7 @@ npx wrangler@4 deploy --config push/wrangler.toml --keep-vars
 
 For Cloudflare Workers Builds, select branch `main`, root directory `push`, no build command, and deploy command `npx wrangler@4 deploy --config wrangler.toml --keep-vars`. An assets-directory deploy publishes Bloom HTML and leaves the API unavailable. Direct Wrangler deployment bypasses the Cloudflare GitHub App.
 
-A deployed executable returns JSON and HTTP 403 to a direct visit to `/key`. A preflight from the Pages origin returns 204, and a request from that origin with missing or invalid family authorization returns 401. A 503 from the allowed origin indicates a missing runtime setting or binding. An empty 404 indicates that the request missed the API. Check registration from the paired Home Screen app to exercise authenticated storage. Test other devices sends a real generic notification and leaves records untouched.
+A deployed executable returns JSON and HTTP 403 to a direct visit to `/key`. A preflight from the Pages origin returns 204, and a request from that origin with missing or invalid family authorization returns 401. A 503 from the allowed origin indicates a missing runtime setting or binding. An empty 404 indicates that the request missed the API. Check registration from the paired Home Screen app to exercise authenticated storage. Test other devices sends a real notification and leaves records untouched.
 
 ## One-time setup for a new relay
 
@@ -48,7 +48,7 @@ Check that both secrets were set successfully. Record the public HTTPS workers.d
 
 ## Limits and privacy
 
-- New contraction and movement events are signaled after their encrypted data is confirmed synced. No notifications for edit, delete, finish, CSV restore, or historical sync alone. A batch sends one generic update.
+- New contractions and movements, edits, deletes, contraction endings and session changes are signaled after encrypted data sync. CSV restore and historical sync alone remain silent. A batch sends one summary of event categories.
 - The device that records an event is excluded. Push subscriptions are per installation. Existing in-app alerts continue.
 - The relay is optional and the data gateway is never migrated. It accepts only known push-provider HTTPS hosts and refuses redirects. Subscription endpoints and short-lived deduplication IDs reside in Cloudflare Durable Object storage. The relay has a 32-device limit. The client drops unsent signals older than two minutes; pending event IDs survive a reload when local storage is available. A recent ID is sent only after a successful sync confirms it. Temporary provider rejections are retried per recipient while the sender can run. Browser/push-service delivery is best effort; it is not suitable for urgent medical communication.
 - The relay does not have a direct hook into the hosted sync gateway. If the sender is using an old Bloom version, is offline, or is closed before signaling, recipients may not be notified even though records eventually sync. A production gateway-integrated push outbox would be more durable.
