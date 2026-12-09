@@ -126,3 +126,24 @@ test('two paired devices can independently edit and converge on identical record
   ctx.store.events=ctx.merge(a,[{id:'d',type:'delete',at:5,target:'r'}]);
   assert.equal(ctx.model().contractions.length,0);
 });
+
+test('AbortError retains browser reason and recovers a subscription created despite the error',async()=>{
+  const calls=[],key=new Uint8Array(65),store={settings:{}};
+  let existing=null;
+  const state={device:'synthetic',key,registration:{registered:false},reg:{active:{state:'activated'},pushManager:{
+    subscribe(){const e=Error('No connection to push daemon');e.name='AbortError';return Promise.reject(e)},
+    getSubscription:async()=>existing
+  }}};
+  const ctx=vm.createContext({connected:true,store,state,Notification:{permission:'granted'},persist(){},calls});
+  vm.runInContext(read('push-client.js')+`
+    pushState=state;pushUI=()=>{};
+    pushRequest=async(s,path,data)=>{calls.push(path);return path==='/status'?{registered:true,otherDevices:1}:{ok:true}};
+  `,ctx);
+  await ctx.togglePush();
+  assert.ok(state.setupResult.includes('AbortError: No connection to push daemon (worker: activated)'));
+  assert.equal(calls.length,0);
+  existing={endpoint:'https://web.push.apple.com/synthetic'};
+  await ctx.togglePush();
+  assert.deepEqual(calls,['/subscribe','/status']);
+  assert.equal(store.settings.backgroundPush,true);
+});

@@ -48,8 +48,9 @@ async function preparePush() {
     if(pairing!==current) return;
     pushState=state;
     if(pushSupported()) try {
-      state.reg=await navigator.serviceWorker.register('./sw.js');
-      await navigator.serviceWorker.ready;
+      await navigator.serviceWorker.register('./sw.js');
+      // Use the active registration, not the possibly still installing registration.
+      state.reg=await navigator.serviceWorker.ready;
       if(pairing!==current) return;
       state.subscription=await state.reg.pushManager.getSubscription();
       if(Notification.permission==='granted' && state.subscription && !store.settings.pushOptOut){
@@ -92,6 +93,7 @@ async function togglePush(){
       await pushRequest(state,'/unsubscribe',{device:state.device});
       const sub=await state.reg.pushManager.getSubscription();
       if(sub)await sub.unsubscribe();
+      state.subscription=null;
       store.settings.backgroundPush=false;
       store.settings.pushOptOut=true;
     }else{
@@ -101,19 +103,30 @@ async function togglePush(){
       stage='Creating the device subscription';
       // subscribe() reuses an existing matching subscription. Call directly from the tap.
       let sub;
-      try{
+      const matchesKey=existing=>{
+        const key=existing?.options?.applicationServerKey;
+        return !!existing?.endpoint && (!key || (key.byteLength===state.key.length && new Uint8Array(key).every((v,i)=>v===state.key[i])));
+      };
+      if(matchesKey(state.subscription)) sub=state.subscription;
+      else try{
+        // Keep this call directly in the user tap when creating a subscription.
         sub=await state.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:state.key});
       }catch(e){
-        if(e.name==='InvalidStateError'){
-          const existing=await state.reg.pushManager.getSubscription();
-          const key=existing?.options?.applicationServerKey;
-          if(key && (key.byteLength!==state.key.length || !new Uint8Array(key).every((v,i)=>v===state.key[i]))){
-            await existing.unsubscribe();
-            throw Error('Previous push key removed. Tap Register this device again.');
-          }
+        // Some engines fail after creating a subscription; reuse it if it actually exists.
+        const existing=await Promise.resolve().then(()=>state.reg.pushManager.getSubscription()).catch(()=>null);
+        if(matchesKey(existing)) sub=existing;
+        else if(e.name==='InvalidStateError' && existing){
+          await existing.unsubscribe();
+          state.subscription=null;
+          throw Error('Previous push key removed. Tap Register this device again.');
+        }else{
+          const detail=[e.name,e.message].filter(Boolean).join(': ');
+          const active=state.reg.active?.state||'unknown';
+          throw Error(detail+' (worker: '+active+').'+(e.name==='AbortError'?' Close and reopen Bloom; try another network or restart the device, then tap Register again.':''));
         }
-        throw Error(e.name || 'Subscription failed');
       }
+      if(!sub?.endpoint)throw Error('Browser returned no push endpoint. Close and reopen Bloom, then retry.');
+      state.subscription=sub;
       stage='Registering the subscription with the relay';
       await pushRequest(state,'/subscribe',{device:state.device,endpoint:sub.endpoint});
       store.settings.backgroundPush=true;
@@ -196,6 +209,20 @@ async function checkPushStatus() {
   if(!state){await preparePush();return}
   try{
     state.registration=await pushRequest(state,'/status',{device:state.device});
+    // A status refresh can repair a local subscription that was not saved on the relay.
+    if(!pushPreparing && state.reg && !state.registration.registered && !store.settings.pushOptOut && Notification.permission==='granted'){
+      const sub=await state.reg.pushManager.getSubscription();
+      const key=sub?.options?.applicationServerKey;
+      if(sub?.endpoint && (!key || (key.byteLength===state.key.length && new Uint8Array(key).every((v,i)=>v===state.key[i])))){
+        await pushRequest(state,'/subscribe',{device:state.device,endpoint:sub.endpoint});
+        state.subscription=sub;
+        store.settings.backgroundPush=true;
+        store.settings.systemAlerts=false;
+        state.registration=await pushRequest(state,'/status',{device:state.device});
+        state.setupResult='Existing browser subscription recovered.';
+        persist();
+      }
+    }
     if(state===pushState){pushLastMessage='';pushUI()}
   }catch(e){pushUI('Registration check failed. '+e.message)}
 }
