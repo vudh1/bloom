@@ -42,7 +42,7 @@ Check that both secrets were set successfully. Record the public HTTPS workers.d
 ## Enable on devices
 
 1. Open the already paired Home Screen app on iPhone (iOS 16.4+). Do not delete the app or clear its storage.
-2. Open Settings > Family notifications > Enable background push and allow system notifications. Repeat on each device that should receive alerts.
+2. Open the installed Bloom app (not an ordinary browser tab), then Settings > Family notifications > Register this device for background push and allow system notifications. Repeat on each device that should receive alerts. Browser tabs can still edit, sync and send alerts; use Test other devices to verify.
 3. From a second paired device running the updated code, add a new movement while the receiving device is closed or locked. Verify the notification and synced record. Test in both directions and with Focus settings enabled/disabled as appropriate.
 4. To stop receiving background notifications, use Disable background push in Bloom or revoke permission in device settings.
 

@@ -147,3 +147,30 @@ test('AbortError retains browser reason and recovers a subscription created desp
   assert.deepEqual(calls,['/subscribe','/status']);
   assert.equal(store.settings.backgroundPush,true);
 });
+
+test('browser mode hides receiving controls while preserving relay status and sending',()=>{
+  const els={},store={settings:{}};
+  let installed=false;
+  const ctx=vm.createContext({store,connected:true,standalone:()=>installed,
+    window:{Notification:{},PushManager:{}},navigator:{serviceWorker:{}},Notification:{permission:'granted'},
+    $:id=>els[id]??(els[id]={}),els});
+  vm.runInContext(read('push-client.js')+`
+    pushState={registration:{registered:false,otherDevices:1},reg:{}};
+  `,ctx);
+  ctx.pushUI();
+  assert.equal(els.backgroundPush.hidden,true);
+  assert.equal(els.pushTest.hidden,true);
+  assert.equal(els.pushOthers.disabled,false);
+  assert.equal(els.pushStatus.textContent,'Check connected devices');
+  assert.match(els.pushHint.textContent,/Browser mode/);
+  assert.doesNotMatch(els.pushHint.textContent,/unregistered|Tap Register/);
+  assert.equal(ctx.pushSupported(),false);
+  installed=true;
+  ctx.pushUI();
+  assert.equal(els.backgroundPush.hidden,false);
+  assert.equal(els.backgroundPush.disabled,false);
+  assert.equal(els.pushTest.hidden,false);
+  assert.equal(els.pushOthers.disabled,false);
+  assert.match(els.pushHint.textContent,/Tap Register/);
+  assert.equal(ctx.pushSupported(),true);
+});

@@ -1,7 +1,8 @@
 // Optional background Web Push. The existing encrypted sync gateway is independent.
 let pushState=null,pushQueue=[],pushSending=false,pushPreparing=false,pushLastMessage='';
 function pushURL(){try{const u=new URL(window.BLOOM_PUSH_URL);return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash?u.href.replace(/\/$/,''):null}catch{return null}}
-function pushSupported(){return 'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window&&(!ios()||standalone())}
+// Receive background push only in an installed app, not an ordinary browser tab.
+function pushSupported(){return standalone()&&'Notification'in window&&'serviceWorker'in navigator&&'PushManager'in window}
 function pushDevice(){let id=store.settings.pushDevice;if(!id){id=uuid();store.settings.pushDevice=id;persist()}return id}
 async function pushRequest(state,path,data) {
   const response=await fetch(state.url+path,{
@@ -20,17 +21,22 @@ async function pushRequest(state,path,data) {
 function pushUI(message) {
   if(message) pushLastMessage=message;
   const b=$('backgroundPush'),ready=connected && !!pushState && !pushPreparing;
-  b.disabled=!ready||!pushState?.reg||!pushSupported();
+  const installed=standalone(),canReceive=pushSupported();
+  b.hidden=!installed;
+  b.disabled=!ready||!pushState?.reg||!canReceive;
+  $('pushTest').hidden=!installed;
+  $('pushStatus').textContent=installed?'Check registration':'Check connected devices';
   const enabled=store.settings.backgroundPush && pushState?.registration?.registered===true && !pushState?.setupResult?.includes('Previous push key');
   b.textContent=enabled?'Disable background push':'Register this device for background push';
-  $('pushTest').disabled=!ready||!pushState?.reg;
+  $('pushTest').disabled=!ready||!pushState?.reg||!canReceive;
   if($('pushOthers'))$('pushOthers').disabled=!ready;
   $('pushStatus').disabled=!connected||pushPreparing;
   const permission='Notification' in window?Notification.permission:'unsupported';
   const status=pushState?.registration;
   const info=[connected?(pushState?'Relay connected.':'Relay connection pending.'):'Pair this device first.',
-    'Permission: '+permission+'.',status?'This device '+(status.registered?'registered':'unregistered')+' · '+status.otherDevices+' other registered.':'',
-    !pushSupported()?'On iPhone, open Bloom from the Home Screen.':status && !status.registered?'Tap Register this device for background push.':'',pushState?.setupResult||'',pushLastMessage];
+    installed?'Permission: '+permission+'.':'',
+    status?(installed?'This device '+(status.registered?'registered':'unregistered')+' · ':'')+status.otherDevices+' other registered.':'',
+    !installed?'Browser mode: you can edit, sync and notify registered family devices. Install Bloom and open the app to receive background push.':!canReceive?'Background push is not supported in this installed app.':status && !status.registered?'Tap Register this device for background push.':'',installed?pushState?.setupResult||'':'',pushLastMessage];
   $('pushHint').textContent=info.filter(Boolean).join(' ');
   if($('pushAttempt'))$('pushAttempt').textContent=store.settings.lastPushAttempt||'';
 }
@@ -210,7 +216,7 @@ async function checkPushStatus() {
   try{
     state.registration=await pushRequest(state,'/status',{device:state.device});
     // A status refresh can repair a local subscription that was not saved on the relay.
-    if(!pushPreparing && state.reg && !state.registration.registered && !store.settings.pushOptOut && Notification.permission==='granted'){
+    if(!pushPreparing && pushSupported() && state.reg && !state.registration.registered && !store.settings.pushOptOut && Notification.permission==='granted'){
       const sub=await state.reg.pushManager.getSubscription();
       const key=sub?.options?.applicationServerKey;
       if(sub?.endpoint && (!key || (key.byteLength===state.key.length && new Uint8Array(key).every((v,i)=>v===state.key[i])))){
