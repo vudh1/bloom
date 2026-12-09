@@ -14,7 +14,8 @@ test('fresh local signals survive reload and require sync confirmation',async()=
   const calls=[],store={settings:{pushDevice:'local'}},now=Date.now(),events=[
     {id:'a',type:'contraction',at:now,start:now},{id:'b',type:'movement',at:now,start:now},
     {id:'c',type:'edit',at:now},{id:'d',type:'movement',at:now,start:now,source:'csv-restore'},
-    {id:'e',type:'contraction',at:now,start:now-3600000}];
+    {id:'e',type:'contraction',at:now,start:now-3600000},
+    {id:'f',type:'finish',at:now,target:'a'},{id:'g',type:'delete',at:now,target:'b'}];
   function app(){
     const ctx=vm.createContext({localStorage:storage,now:()=>now,connected:true,store,persist(){},window:{BLOOM_PUSH_URL:'https://relay.invalid'},URL,calls});
     vm.runInContext(read('push-client.js')+`
@@ -33,7 +34,7 @@ test('fresh local signals survive reload and require sync confirmation',async()=
   await client.flushPush([events[0],history]);
   await client.flushPush([...events,history]);
   await client.flushPush(events);
-  assert.deepEqual(JSON.parse(JSON.stringify(calls.map(c=>c.data.events))),[['a'],['b']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.map(c=>c.data.events))),[['a'],['b','c','f','g']]);
   assert.equal(Object.keys(storage).length,0);
   await client.testPush('others');
   assert.equal(calls.at(-1).path,'/test');

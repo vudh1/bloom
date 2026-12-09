@@ -21,7 +21,7 @@ function pushUI(message) {
   if(message) pushLastMessage=message;
   const b=$('backgroundPush'),ready=connected && !!pushState && !pushPreparing;
   b.disabled=!ready||!pushState?.reg||!pushSupported();
-  const enabled=store.settings.backgroundPush && pushState?.registration?.registered!==false;
+  const enabled=store.settings.backgroundPush && pushState?.registration?.registered===true && !pushState?.setupResult?.includes('Previous push key');
   b.textContent=enabled?'Disable background push':'Register this device for background push';
   $('pushTest').disabled=!ready||!pushState?.reg;
   if($('pushOthers'))$('pushOthers').disabled=!ready;
@@ -47,18 +47,29 @@ async function preparePush() {
     if(state.key.length!==65||state.key[0]!==4) throw Error('Invalid public push key.');
     if(pairing!==current) return;
     pushState=state;
-    if(pushSupported()){
+    if(pushSupported()) try {
       state.reg=await navigator.serviceWorker.register('./sw.js');
       await navigator.serviceWorker.ready;
       if(pairing!==current) return;
       state.subscription=await state.reg.pushManager.getSubscription();
-      if(store.settings.backgroundPush){
-        if(!state.subscription||Notification.permission!=='granted') {
-          await pushRequest(state,'/unsubscribe',{device:state.device});
-          store.settings.backgroundPush=false;
-        } else await pushRequest(state,'/subscribe',{device:state.device,endpoint:state.subscription.endpoint});
-        persist();
+      if(Notification.permission==='granted' && state.subscription && !store.settings.pushOptOut){
+        const existingKey=state.subscription.options?.applicationServerKey;
+        const bytes=existingKey&&new Uint8Array(existingKey);
+        if(bytes && (bytes.length!==state.key.length || !bytes.every((v,i)=>v===state.key[i]))){
+          state.setupResult='Previous push key differs. Tap Register this device to renew it.';
+        }else{
+          await pushRequest(state,'/subscribe',{device:state.device,endpoint:state.subscription.endpoint});
+          store.settings.backgroundPush=true;
+          store.settings.systemAlerts=false;
+        }
+      }else if(store.settings.backgroundPush){
+        await pushRequest(state,'/unsubscribe',{device:state.device});
+        store.settings.backgroundPush=false;
       }
+      persist();
+    }catch(e){
+      // A browser subscription failure must not prevent this device from sending updates.
+      state.setupResult='Device registration recovery failed. '+e.message+' Tap Register this device to retry.';
     }
     pushLastMessage='';
     await checkPushStatus();
@@ -70,17 +81,19 @@ async function togglePush(){
   const state=pushState;
   if(!state?.reg||!connected)return;
   if(pushPreparing)return;
+  const disable=store.settings.backgroundPush && state.registration?.registered===true && !state.setupResult?.includes('Previous push key');
   pushPreparing=true;
   pushLastMessage='';
   state.setupResult='';
   let stage='Disabling background push';
   pushUI();
   try{
-    if(store.settings.backgroundPush && state.registration?.registered!==false){
+    if(disable){
       await pushRequest(state,'/unsubscribe',{device:state.device});
       const sub=await state.reg.pushManager.getSubscription();
       if(sub)await sub.unsubscribe();
       store.settings.backgroundPush=false;
+      store.settings.pushOptOut=true;
     }else{
       stage='Requesting permission';
       if(Notification.permission!=='granted' && await Notification.requestPermission()!=='granted')
@@ -94,7 +107,7 @@ async function togglePush(){
         if(e.name==='InvalidStateError'){
           const existing=await state.reg.pushManager.getSubscription();
           const key=existing?.options?.applicationServerKey;
-          if(key && !new Uint8Array(key).every((v,i)=>v===state.key[i])){
+          if(key && (key.byteLength!==state.key.length || !new Uint8Array(key).every((v,i)=>v===state.key[i]))){
             await existing.unsubscribe();
             throw Error('Previous push key removed. Tap Register this device again.');
           }
@@ -104,6 +117,7 @@ async function togglePush(){
       stage='Registering the subscription with the relay';
       await pushRequest(state,'/subscribe',{device:state.device,endpoint:sub.endpoint});
       store.settings.backgroundPush=true;
+      store.settings.pushOptOut=false;
       store.settings.systemAlerts=false;
       state.setupResult='Subscription saved by the relay.';
     }
@@ -114,10 +128,16 @@ async function togglePush(){
 }
 // Persist only short-lived local signals. Never infer an outgoing signal from merged history.
 function signalPrefix(){return 'bloom-push-pending:'+pushDevice()+':'}
+// New live records and any deliberate edit/end/delete are family changes. Historical imports remain silent.
+function pushChange(e) {
+  return e.source!=='csv-restore' && Number.isFinite(e.at) &&
+    (['finish','edit','delete','sessionStart','sessionEnd'].includes(e.type) ||
+      (['contraction','movement'].includes(e.type) && e.start>=now()-120000));
+}
 function queuePush(events) {
   if(!connected||!pushURL())return;
   for(const e of events){
-    if(!['contraction','movement'].includes(e.type)||e.source==='csv-restore'||e.start<now()-120000) continue;
+    if(!pushChange(e)) continue;
     const item={id:e.id,at:e.at};
     pushQueue.push(item);
     try{localStorage.setItem(signalPrefix()+e.id,String(e.at))}catch{}
@@ -148,7 +168,7 @@ async function flushPush(syncedEvents) {
       ids.forEach(discard);
       pushQueue=pushQueue.filter(e=>!ids.includes(e.id));
     }
-    if(!result.duplicate && (result.targets||!result.retry)) rememberAttempt(deliveryText(result));
+    if(!result.duplicate || result.targets===0 && !result.retry) rememberAttempt(deliveryText(result));
   }catch(e){if(state===pushState) rememberAttempt('Relay request failed. '+e.message)}
   finally{pushSending=false}
 }
