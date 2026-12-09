@@ -44,6 +44,8 @@ Paired devices show pop-up alerts for newly synchronized contraction and movemen
 
 In Settings, **Enable device notifications** optionally requests system permission on supported browsers (on iPhone, use an installed Home Screen web app). System notifications use generic text to avoid exposing medical details on the lock screen. This is not background Web Push: the current gateway supports only encrypted snapshot sync, and browsers may suspend the page when closed, backgrounded or locked. Reliable closed-app notifications require a separate authenticated push-capable gateway and subscription management. Do not rely on these alerts for urgent medical communication.
 
+An optional background Web Push implementation is available in [`push/`](push/README.md). It requires deploying and configuring a separate authenticated relay before closed-app notifications can work. The default hosted app continues foreground-only alerts until that setup is complete.
+
 ## Safety
 Contact the maternity care team when labor is suspected, especially if a C-section is planned. Reduced or changed fetal movement warrants prompt contact; reaching a movement target does not establish fetal wellbeing. Follow individualized instructions; this is a log, not a substitute for care. Seek emergency help for severe symptoms.
 
