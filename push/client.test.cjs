@@ -77,3 +77,52 @@ test('granted permission subscribes inside the tap and registration errors survi
   assert.equal(state.registration.registered,true);
   assert.equal(store.settings.backgroundPush,true);
 });
+
+test('existing browser subscription is restored without prompting; unregistered senders still send',async()=>{
+  const calls=[],key=new Uint8Array(65);key[0]=4;
+  const sub={endpoint:'https://web.push.apple.com/synthetic',options:{applicationServerKey:key.buffer}};
+  const reg={pushManager:{getSubscription:async()=>sub}};
+  const store={settings:{pushDevice:'synthetic'}};
+  const storage={setItem(){},getItem(){},removeItem(){}};
+  const ctx=vm.createContext({store,connected:true,pairing:{seed:'synthetic'},window:{BLOOM_PUSH_URL:'https://relay.invalid'},
+    URL,now:()=>Date.now(),localStorage:storage,Notification:{permission:'granted'},navigator:{serviceWorker:{register:async()=>reg,ready:Promise.resolve(reg)}},
+    persist(){},to64:()=>'',from64:()=>key,digest:async()=>key,calls});
+  vm.runInContext(read('push-client.js')+`
+    pushUI=()=>{};
+    pushSupported=()=>true;
+    pushRequest=async(s,path,data)=>{
+      calls.push({path,data});
+      if(path==='/key')return {publicKey:'synthetic'};
+      if(path==='/status')return {registered:true,otherDevices:1};
+      return {ok:true,accepted:1,targets:1};
+    };`,ctx);
+  await ctx.preparePush();
+  assert.deepEqual(calls.map(c=>c.path),['/key','/subscribe','/status']);
+  assert.equal(store.settings.backgroundPush,true);
+  // A sender does not need a receiving subscription.
+  vm.runInContext('pushState.registration={registered:false,otherDevices:1};pushState.reg=null',ctx);
+  const edit={id:'edited',type:'edit',at:Date.now(),target:'original'};
+  ctx.queuePush([edit]);
+  await ctx.flushPush([edit]);
+  assert.equal(calls.at(-1).path,'/notify');
+  assert.equal(calls.at(-1).data.events[0],'edited');
+});
+
+test('two paired devices can independently edit and converge on identical records',()=>{
+  const html=read('index.html');
+  const modelCode=html.slice(html.indexOf('function merge(a,b)'),html.indexOf('const duration=ms'));
+  const ctx=vm.createContext({store:{events:[]},validTime:t=>Number.isFinite(t)});
+  vm.runInContext(modelCode,ctx);
+  const record={id:'r',type:'contraction',at:1,start:10,end:null};
+  const left={id:'a',type:'finish',at:2,target:'r',end:20};
+  const right={id:'b',type:'edit',at:3,target:'r',start:10,end:22};
+  const other={id:'c',type:'movement',at:4,start:30,count:1};
+  const a=ctx.merge([record,left],[record,right,other]);
+  const b=ctx.merge([record,right,other],[record,left]);
+  assert.equal(JSON.stringify(a),JSON.stringify(b));
+  ctx.store.events=a;
+  assert.equal(ctx.model().contractions[0].end,22);
+  assert.equal(ctx.model().movements[0].count,1);
+  ctx.store.events=ctx.merge(a,[{id:'d',type:'delete',at:5,target:'r'}]);
+  assert.equal(ctx.model().contractions.length,0);
+});
