@@ -21,7 +21,8 @@ function pushUI(message) {
   if(message) pushLastMessage=message;
   const b=$('backgroundPush'),ready=connected && !!pushState && !pushPreparing;
   b.disabled=!ready||!pushState?.reg||!pushSupported();
-  b.textContent=store.settings.backgroundPush?'Disable background push':'Enable background push';
+  const enabled=store.settings.backgroundPush && pushState?.registration?.registered!==false;
+  b.textContent=enabled?'Disable background push':'Register this device for background push';
   $('pushTest').disabled=!ready||!pushState?.reg;
   if($('pushOthers'))$('pushOthers').disabled=!ready;
   $('pushStatus').disabled=!connected||pushPreparing;
@@ -29,7 +30,7 @@ function pushUI(message) {
   const status=pushState?.registration;
   const info=[connected?(pushState?'Relay connected.':'Relay connection pending.'):'Pair this device first.',
     'Permission: '+permission+'.',status?'This device '+(status.registered?'registered':'unregistered')+' · '+status.otherDevices+' other registered.':'',
-    !pushSupported()?'On iPhone, open Bloom from the Home Screen.':'',pushLastMessage];
+    !pushSupported()?'On iPhone, open Bloom from the Home Screen.':status && !status.registered?'Tap Register this device for background push.':'',pushState?.setupResult||'',pushLastMessage];
   $('pushHint').textContent=info.filter(Boolean).join(' ');
   if($('pushAttempt'))$('pushAttempt').textContent=store.settings.lastPushAttempt||'';
 }
@@ -68,35 +69,47 @@ async function preparePush() {
 async function togglePush(){
   const state=pushState;
   if(!state?.reg||!connected)return;
+  if(pushPreparing)return;
   pushPreparing=true;
   pushLastMessage='';
+  state.setupResult='';
+  let stage='Disabling background push';
   pushUI();
   try{
-    if(store.settings.backgroundPush){
+    if(store.settings.backgroundPush && state.registration?.registered!==false){
       await pushRequest(state,'/unsubscribe',{device:state.device});
       const sub=await state.reg.pushManager.getSubscription();
       if(sub)await sub.unsubscribe();
       store.settings.backgroundPush=false;
     }else{
-      // iOS requires this call within the button's activation, before network awaits.
-      const permission=await Notification.requestPermission();
-      if(permission!=='granted')throw Error('Permission '+permission+'. Check Bloom in iPhone Settings → Notifications.');
-      let sub=await state.reg.pushManager.getSubscription();
-      if(sub?.options?.applicationServerKey){
-        const key=new Uint8Array(sub.options.applicationServerKey);
-        if(key.length!==state.key.length||!key.every((v,i)=>v===state.key[i])){
-          await sub.unsubscribe();
-          sub=null;
+      stage='Requesting permission';
+      if(Notification.permission!=='granted' && await Notification.requestPermission()!=='granted')
+        throw Error('Check notification permission in device settings.');
+      stage='Creating the device subscription';
+      // subscribe() reuses an existing matching subscription. Call directly from the tap.
+      let sub;
+      try{
+        sub=await state.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:state.key});
+      }catch(e){
+        if(e.name==='InvalidStateError'){
+          const existing=await state.reg.pushManager.getSubscription();
+          const key=existing?.options?.applicationServerKey;
+          if(key && !new Uint8Array(key).every((v,i)=>v===state.key[i])){
+            await existing.unsubscribe();
+            throw Error('Previous push key removed. Tap Register this device again.');
+          }
         }
+        throw Error(e.name || 'Subscription failed');
       }
-      if(!sub)sub=await state.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:state.key});
+      stage='Registering the subscription with the relay';
       await pushRequest(state,'/subscribe',{device:state.device,endpoint:sub.endpoint});
       store.settings.backgroundPush=true;
       store.settings.systemAlerts=false;
+      state.setupResult='Subscription saved by the relay.';
     }
     persist();
     await checkPushStatus();
-  }catch(e){pushLastMessage='Could not change background push. '+e.message}
+  }catch(e){state.setupResult=stage+' failed. '+e.message}
   finally{pushPreparing=false;pushUI()}
 }
 // Persist only short-lived local signals. Never infer an outgoing signal from merged history.

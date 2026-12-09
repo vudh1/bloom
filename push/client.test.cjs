@@ -52,3 +52,27 @@ test('background event displays a generic native notification without a window',
   assert.equal(shown[0][0],'Bloom');
   assert.equal(shown[0][1].body,'New family update. Open Bloom to view.');
 });
+
+test('granted permission subscribes inside the tap and registration errors survive a status check',async()=>{
+  const calls=[],store={settings:{backgroundPush:true}},state={device:'synthetic',key:new Uint8Array(65),registration:{registered:false},
+    reg:{pushManager:{subscribe(){calls.push('subscribe');return Promise.resolve({endpoint:'synthetic'})}}}};
+  const ctx=vm.createContext({connected:true,store,state,Notification:{permission:'granted'},persist(){},calls});
+  vm.runInContext(read('push-client.js')+`
+    pushState=state;
+    pushUI=()=>{};
+    pushRequest=async(s,path)=>{
+      calls.push(path);
+      if(path==='/subscribe')throw Error('HTTP 400');
+      return {registered:false,otherDevices:0};
+    };`,ctx);
+  const tapping=ctx.togglePush();
+  assert.deepEqual(calls,['subscribe']);
+  await tapping;
+  await ctx.checkPushStatus();
+  assert.deepEqual(calls,['subscribe','/subscribe','/status']);
+  assert.match(state.setupResult,/Registering the subscription with the relay failed. HTTP 400/);
+  vm.runInContext("pushRequest=async(s,path)=>path==='/status'?{registered:true,otherDevices:0}:{ok:true}",ctx);
+  await ctx.togglePush();
+  assert.equal(state.registration.registered,true);
+  assert.equal(store.settings.backgroundPush,true);
+});
