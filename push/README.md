@@ -4,7 +4,7 @@ This optional relay is independent of the live encrypted family-sync gateway. It
 
 ## Deploy the existing production relay
 
-Use the production Worker named `bloom-family-push`. Its existing secrets stay attached to that Worker. For this repair, skip key generation and secret setup. From the repository root run:
+Use the production Worker named `bloom-family-push`. Check the production runtime secret names with `npx wrangler@4 secret list --config push/wrangler.toml`. If either `PUSH_AUTH` or `VAPID_PRIVATE_JWK` is missing, restore the original value in **Runtime variables and secrets**. The separate Builds variables apply only during deployment. From the repository root run:
 
 ```sh
 npx wrangler@4 deploy --config push/wrangler.toml --keep-vars
@@ -12,7 +12,7 @@ npx wrangler@4 deploy --config push/wrangler.toml --keep-vars
 
 For Cloudflare Workers Builds, select branch `main`, root directory `push`, no build command, and deploy command `npx wrangler@4 deploy --config wrangler.toml --keep-vars`. An assets-directory deploy publishes Bloom HTML and leaves the API unavailable. Direct Wrangler deployment bypasses the Cloudflare GitHub App.
 
-A deployed executable returns JSON and HTTP 403 to a direct visit to `/key`. A preflight from the Pages origin returns 204, and a request from that origin with missing or invalid family authorization returns 401. An empty 404 indicates that the request missed the API. Check registration from the paired Home Screen app to exercise authenticated storage. Test other devices sends a real generic notification and leaves records untouched.
+A deployed executable returns JSON and HTTP 403 to a direct visit to `/key`. A preflight from the Pages origin returns 204, and a request from that origin with missing or invalid family authorization returns 401. A 503 from the allowed origin indicates a missing runtime setting or binding. An empty 404 indicates that the request missed the API. Check registration from the paired Home Screen app to exercise authenticated storage. Test other devices sends a real generic notification and leaves records untouched.
 
 ## One-time setup for a new relay
 
