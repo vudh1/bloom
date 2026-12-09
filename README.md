@@ -2,10 +2,30 @@
 
 A small, dependency-free mobile labor and fetal movement recording web app. No medical diagnosis or monitoring.
 
-## Deploy
+## Use Bloom — free, no account required
+
+Open the public app at **[vudh1.github.io/bloom](https://vudh1.github.io/bloom/)**. Anyone can use Bloom to time contractions, log baby movements, edit records, and export or restore CSV history. No GitHub account, family link, or setup is required for individual use.
+
+- On a phone, open the website in your browser; on iPhone, use Safari → Share → Add to Home Screen for an app-like experience.
+- By default, records are saved locally in that browser or installed app. Each device has its own independent history; opening the public URL does not connect you to another family's records.
+- The app works offline after its first successful load. Export your history regularly, especially before clearing browser storage, uninstalling, or changing devices.
+
+## Self-host Bloom for your family (optional cross-device sync)
+
+If you want multiple devices to share your own private, synchronized history, we recommend forking this repository into your own GitHub account and deploying your own instance. The public demo's sync service is configured for a single existing family; it is not a public multi-family sync service. A fork and GitHub Pages alone provide an independent local-mode app, not automatic synchronization.
+
+1. Fork [this repository](https://github.com/vudh1/bloom/fork), copying only the `main` branch. Do not copy the original family's `data` branch or encrypted snapshots.
+2. In your fork's Settings → Pages, deploy from the `main` branch, folder `/ (root)`. Your URL will be `https://YOUR-USERNAME.github.io/YOUR-REPO/`.
+3. To enable sync, create your own empty `data` branch and deploy your own authenticated sync gateway (for example, a Cloudflare Worker). The reference implementation is in `sync/worker.mjs`; it requires configuration for your fork, Pages origin, and encrypted data file. It is not a turnkey deployment. Remove or disable the inherited family backup workflow before enabling your own sync; it targets the original service. Configure a new backup workflow only for your own gateway and repository if needed.
+4. Generate a new random family encryption seed (32 bytes, encoded as unpadded base64url). Configure the frontend's `FAMILY_URL` to your own gateway's `/sync` endpoint and `FAMILY_ID` to the base64url SHA-256 digest of the UTF-8 string `bloom-family-id:` followed by your seed. Configure the gateway's `SYNC_AUTH` secret with the equivalent digest using the prefix `bloom-auth-v1:`. The reference Worker also needs a repository-restricted GitHub Contents read/write token stored as the `GITHUB_TOKEN` secret. Never commit the seed, authentication secret, or GitHub token.
+5. Deploy the configured app, then open your own Pages URL with the private fragment `#family=YOUR-SEED` on each trusted device. Verify that the devices show the same history and that new records synchronize before relying on this setup.
+
+Your family's data and credentials must remain separate from the original deployment. Keep your private link secure and export CSV backups regularly. Public GitHub repositories can expose encrypted snapshot sizes and commit timing; use a separate private storage repository where appropriate. Forking and hosting the local-mode app do not require setting up a gateway.
+
+## Deploy the original instance
 Open **Settings → Pages → Build and deployment** for this repository. Select **Deploy from a branch**, branch **main**, folder **/(root)**, and Save. Expected site: https://vudh1.github.io/bloom/ . After the first successful HTTPS load, the service worker caches the app shell for offline use. On iPhone, use Safari → Share → Add to Home Screen. Offline storage is best-effort and can be cleared by the OS or browser; export important records.
 
-## Family sync
+## Existing single-family sync (original instance)
 
 Open the private family link once in each trusted browser. It carries the family encryption seed in the URL fragment. The app remembers the pairing, merges existing local events, and syncs after changes, on reconnect, on foreground, and every ten seconds while visible. Settings can copy the link to another device. The ordinary public URL on a new browser records locally.
 
