@@ -38,6 +38,12 @@ Each upload uses AES-GCM with a fresh IV. The hosted sync service stores the enc
 - Exact timestamp or relative-time display; filterable history; CSV and recent summary export.
 - Local-first storage, offline shell, automatic light/dark theme and optional care-team phone link.
 
+## Family notifications
+
+Paired devices show pop-up alerts for newly synchronized contraction and movement records while Bloom is open. Alerts are on by default and can be disabled per device in Settings. The first synchronization establishes a baseline, existing records are not replayed, and CSV restores are excluded. Records received more than two minutes after entry do not generate alerts. The device that recorded an event does not alert for its own event.
+
+In Settings, **Enable device notifications** optionally requests system permission on supported browsers (on iPhone, use an installed Home Screen web app). System notifications use generic text to avoid exposing medical details on the lock screen. This is not background Web Push: the current gateway supports only encrypted snapshot sync, and browsers may suspend the page when closed, backgrounded or locked. Reliable closed-app notifications require a separate authenticated push-capable gateway and subscription management. Do not rely on these alerts for urgent medical communication.
+
 ## Safety
 Contact the maternity care team when labor is suspected, especially if a C-section is planned. Reduced or changed fetal movement warrants prompt contact; reaching a movement target does not establish fetal wellbeing. Follow individualized instructions; this is a log, not a substitute for care. Seek emergency help for severe symptoms.
 
