@@ -122,7 +122,7 @@ function previousNursing(r){
  const last=records.find(x=>x.kind==='Nursing'&&!x.running&&x.key!==r.key&&x.start<=r.start)
  if(!last)return '<small>No previous nursing session</small>'
  const when=date(last.start)===date(now())?'':new Date(last.start).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '
- return '<small>Last nursed · '+when+clock(last.start)+' · '+ago(last.start)+'<br>Ended on '+esc(last.detail)+' · Left '+dur(last.left||0)+' · Right '+dur(last.right||0)+'</small>'
+ return '<small>Last nursed · '+when+clock(last.start)+' · '+ago(last.start)+'<br>'+(['Left','Right'].includes(last.detail)?'Ended on ':'Sides · ')+esc(last.detail)+(last.left==null?'':' · Left '+dur(last.left)+' · Right '+dur(last.right))+'</small>'
 }
 function sideClocks(r){
  return '<div class="sideClocks">'+['Left','Right'].map(side=>'<div class="'+(r.detail===side?'currentSide':'')+'">'+(r.detail===side?'● ':'')+side+'<br>'+liveClock(r,side)+'</div>').join('')+'</div>'
@@ -198,6 +198,7 @@ function historyView(){
   :focus.toLocaleDateString('en-US',{month:'long',year:'numeric'})
  const agenda=calendarEntries(selected).map(r=>'<div class="agenda" style="--event:'+colors[r.kind]+'">'+(r.start<day(selected)?'<small>From previous day</small>':'')+row(r)+'</div>').join('')
  return `<div class="row between"><h2>History</h2>${btn('today','Today','plain')}${btn('new:More','＋ Add')}</div>
+ ${btn('import','Import Huckleberry CSV')}
  <div class="glass calendar">
  <div class="row between">${btn('prev','‹')}<strong>${title}</strong>${btn('next','›')}</div>
  ${tabs('mode',['Day','Week','Month','List'],calendarMode)}
@@ -341,13 +342,13 @@ function editor(r){
  let fields=''
  switch(k){
  case 'Diaper':fields=choose('detail',['Wet','Dirty','Mixed','Dry'],r.detail,'Diaper type')+
- '<div class="stool">'+pick('color','Color',['','Yellow','Green','Brown','Black','Red','White','Other'])+pick('texture','Consistency',['','Seedy','Soft','Runny','Firm','Hard','Mucousy'])+'</div>'+
+ '<div class="stool">'+pick('color','Color',['','Yellow','Green','Brown','Black','Red','White','Other'])+pick('texture','Consistency',['','Seedy','Soft','Runny','Firm','Hard','Mucousy','Loose','Solid','Pebbles'])+'</div>'+
  '<label class="check"><input type="checkbox" name="rash" '+(r.rash?'checked':'')+'>Diaper rash</label>';break
- case 'Sleep':fields=choose('detail',['Nap','Night'],r.detail,'Sleep type')+pick('place','Location',['','Crib','Bassinet','Contact','Stroller','Other']);break
+ case 'Sleep':fields=choose('detail',r.detail==='Sleep'?['Sleep','Nap','Night']:['Nap','Night'],r.detail,'Sleep type')+pick('place','Location',['','Crib','Bassinet','Contact','Stroller','Other']);break
  case 'Bottle':fields=choose('detail',['Breast milk','Formula','Mixed','Other'],r.detail,'Milk type')+pour('volume','Amount',r.ml);break
  case 'Nursing':fields=previousNursing(r)+sideButtons+
  (nurse?'<details class="manual"><summary>Manual entry</summary>':'')+
- choose('detail',['Left','Right'],r.detail,'Ending side')+
+ choose('detail',['Left','Right',...(['Both','Unspecified'].includes(r.detail)?[r.detail]:[])],r.detail,'Ending side')+
  quantity('left','Left minutes',r.left==null?'':round(r.left/minute),[5,10,15,20,30])+
  quantity('right','Right minutes',r.right==null?'':round(r.right/minute),[5,10,15,20,30])+
  (nurse?'</details>':'');break
@@ -428,10 +429,11 @@ function editor(r){
  if(run&&v.end)return fail('Use Save for a completed entry.')
  if(k==='Nursing'&&!run){
  v.left=+v.left*minute;v.right=+v.right*minute
+ if(!(v.left+v.right)&&r.id&&r.left==null)return commit(r,{start:v.start,note:v.note})
  if(!(v.left+v.right))return fail('Enter minutes or start a timer.')
  if(!v.left)v.detail='Right'
  if(!v.right)v.detail='Left'
- v.end=v.start+v.left+v.right+(r.breaks||0)
+ v.end=r.end&&r.left===v.left&&r.right===v.right?v.start+(r.end-r.start):v.start+v.left+v.right+(r.breaks||0)
  if(v.end>now()+1000)return fail('Choose an earlier start time for these minutes.')
  }
  if(run)return start({...r,...v,end:null})
@@ -476,6 +478,123 @@ function quick(){
  editor(r)
  })
 }
+// Huckleberry dates are local wall times. Only normalized events enter family sync.
+function parseHuckleberry(source){
+ const rows=[]
+ let row=[],value='',quoted=false
+ const s=source.replace(/^\uFEFF/,'')+'\n'
+ for(let i=0;i<s.length;i++){
+  const c=s[i]
+  if(c==='"'){
+   if(quoted&&s[i+1]==='"'){value+='"';i++}
+   else quoted=!quoted
+  }else if(!quoted&&(c===','||c==='\n'||c==='\r')){
+   row.push(value.trim());value=''
+   if(c!==','){if(row.some(Boolean))rows.push(row);row=[]}
+  }else value+=c
+ }
+ if(quoted||rows.shift()?.join('|')!=='Type|Start|End|Duration|Start Condition|Start Location|End Condition|Notes|Logged By'||!rows.length)throw Error('Choose a Huckleberry CSV with tracking entries.')
+ return rows.map((cols,i)=>{
+  const [type,a,b,d,x,mode,y,note]=cols
+  const check=ok=>{if(!ok)throw Error('Unsupported or invalid entry on row '+(i+2)+'. Nothing imported.')}
+  const time=t=>{
+   const iso=t.replace(' ','T'),ms=Date.parse(iso)
+   check(validTime(ms)&&local(ms).slice(0,16)===iso&&ms<=now()+minute)
+   return ms
+  }
+  const liquid=v=>{
+   const m=/^(\d+(?:\.\d+)?)\s*(oz|ml)$/i.exec(v)
+   check(m&&Number.isFinite(+m[1]))
+   return +m[1]*(m[2].toLowerCase()==='oz'?29.57353:1)
+  }
+  const side=(v,suffix)=>{
+   if(!v)return 0
+   check(/^\d{1,3}:[0-5]\d[RL]$/.test(v)&&v.endsWith(suffix))
+   return (parseInt(v,10)*60+parseInt(v.split(':')[1],10))*minute
+  }
+  const r={kind:type,start:time(a),end:b?time(b):null,note}
+  check(cols.length===9&&(!r.end||r.end>=r.start))
+  if(type==='Feed'&&mode==='Breast'){
+   const right=side(x,'R'),left=side(y,'L')
+   r.kind='Nursing'
+   r.detail=left&&right?'Both':left?'Left':right?'Right':'Unspecified'
+   if(x||y)Object.assign(r,{left,right})
+  }else if(type==='Feed'&&mode==='Bottle'){
+   check(['Formula','Breast Milk','Mixed','Other'].includes(x))
+   Object.assign(r,{kind:'Bottle',detail:x==='Breast Milk'?'Breast milk':x,ml:liquid(y)})
+  }else if(type==='Sleep'){
+   check(r.end>r.start)
+   r.detail='Sleep'
+  }else if(type==='Diaper'){
+   const detail={Both:'Mixed',Pee:'Wet',Poo:'Dirty',Dry:'Dry'}[y.split(/[,:]/)[0]]
+   check(typeof detail==='string')
+   Object.assign(r,{detail,color:d.charAt(0).toUpperCase()+d.slice(1),texture:x,
+    note:[y.includes(':')?y:'',note].filter(Boolean).join(' · ')})
+  }else if(type==='Pump'){
+   // The CSV does not label the sides. Retain both original readings.
+   Object.assign(r,{kind:'Pumping',pumpMode:'Total',ml:liquid(x)+liquid(y),note:['Pump readings '+x+' / '+y,note].filter(Boolean).join(' · ')})
+  }else if(type==='Growth'){
+   check(/^\d+(?:\.\d+)?kg$/.test(x)&&!y&&!d)
+   r.weight=parseFloat(x)
+  }else check(false)
+  return r
+ })
+}
+function importPlan(rows){
+ read()
+ const seen=new Set(store.events.filter(e=>e.type==='baby'&&e.child===child).map(e=>e.key))
+ const added=[],counts={}
+ let conflicts=0
+ for(const r of rows){
+  if(seen.has(r.key))continue
+  seen.add(r.key)
+  if(records.some(e=>e.kind===r.kind&&(!e.key.startsWith('hb-')&&Math.floor(e.start/minute)===Math.floor(r.start/minute)||
+    r.kind==='Sleep'&&r.start<(e.running?Infinity:e.end)&&e.start<r.end))||
+    r.kind==='Sleep'&&added.some(e=>e.kind==='Sleep'&&r.start<e.end&&e.start<r.end)){conflicts++;continue}
+  added.push(r)
+  counts[r.kind]=(counts[r.kind]||0)+1
+ }
+ return {added,counts,conflicts}
+}
+function importCSV(){
+ const target=child
+ dialog('Import Huckleberry','<p>Choose a CSV for <b>'+esc(profile.name)+'</b>. Times use '+esc(Intl.DateTimeFormat().resolvedOptions().timeZone)+'. The file stays on this device. Saved entries follow your usual sync settings.</p><input type="file" aria-label="Huckleberry CSV" accept=".csv,text/csv">')
+ const input=sheet.querySelector('input')
+ input.onchange=async()=>{
+  const file=input.files[0]
+  if(!file)return
+  input.disabled=true
+  try{
+   if(file.size>2000000)throw Error('Choose a CSV under 2 MB.')
+   const rows=parseHuckleberry(await file.text())
+   await Promise.all(rows.map(async r=>{r.key='hb-'+to64(await digest('bloom-huckleberry-v1',JSON.stringify([target,r]))) }))
+   if(connected){
+    if(!busy)await sync()
+    if(busy||$('syncStatus').textContent!=='Synced')throw Error('Wait for family sync and choose the file again.')
+   }
+   if(!sheet.open||!input.isConnected||child!==target)return
+   const {added,counts,conflicts}=importPlan(rows)
+   const dates=rows.map(r=>date(r.start)).sort()
+   dialog('Review import','<b>'+esc(profile.name)+' · '+dates[0]+' – '+dates.at(-1)+'</b>'+
+    Object.entries(counts).map(([k,n])=>'<div class="row between"><span>'+badge(k)+' '+k+'</span><b>'+n+'</b></div>').join('')+
+    '<small>'+rows.length+' rows · '+(rows.length-added.length-conflicts)+' already imported · '+conflicts+' conflicts skipped</small>'+
+    (added.length?'':'<p>No new entries.</p>'),added.length?()=>{
+     if(child!==target||!persist()||importPlan(rows).added.length!==added.length)return fail('Records changed or storage unavailable. Reopen the import.')
+     const before=store.events
+     const events=added.map(r=>({...r,child,type:'baby',id:r.key,at:r.start}))
+     store.events=merge(before,events)
+     if(!persist()){store.events=before;return fail('Could not save. Check available storage.')}
+     render()
+     dialog('Import complete','<p>Added '+added.length+' entries for '+esc(profile.name)+'.</p>'+btn('close','Done','solid'))
+     if(connected)sync()
+    }:null)
+   if(added.length)sheet.querySelector('form>button.solid').textContent='Import '+added.length+' entries'
+  }catch(error){
+   if(input.isConnected){input.disabled=false;input.value='';fail(error.message)}
+  }
+ }
+}
+
 function csvExport(){
  const rows=[['Kind','Start','End','Running','Details','Volume ml','Left ml','Right ml','Left seconds','Right seconds','Weight kg','Length cm','Head cm','Location','Reaction','Notes'],...records.map(r=>[r.kind,new Date(r.start).toISOString(),r.end?new Date(r.end).toISOString():'',!!r.running,describe(r),r.ml,r.pumpL,r.pumpR,r.left/1000||'',r.right/1000||'',r.weight,r.length,r.head,r.place,r.reaction,r.note])]
  const csv=rows.map(a=>a.map(v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')
@@ -506,6 +625,7 @@ function route(e){
  case 'today':selected=date(now());break
  case 'legend':filter=filter===id?'All':id;break
  case 'day':selected=id;page='History';break
+ case 'import':return importCSV()
  case 'csv':return csvExport()
  case 'quick':return quick()
  }
