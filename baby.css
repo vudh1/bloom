@@ -79,3 +79,46 @@ body{background:radial-gradient(ellipse at top left,#2b443b,transparent 80%),var
 #baby .agenda .log{border:0;padding:7px 0}
 @media(max-width:400px){#baby .hero h2{font-size:23px;max-width:100%}.activeRow b{font-size:16px}.activeRow .row{font-size:14px}.activeRow .symbol{width:32px;height:35px}.viewSwitch button{padding-inline:9px}}
 #baby .compactTimer{display:flex;align-items:center;font-size:14px}#baby .compactTimer b{font-size:15px}
+
+#baby .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#baby .tile{display:flex;align-items:center;text-align:left;padding:12px 9px;gap:9px;font-size:15px;min-height:78px}
+#baby .tile .symbol{width:37px;height:42px}
+.tile small{display:block;margin-top:3px;line-height:1.3;font-size:12px;overflow-wrap:anywhere}
+.tapGroup{border:none;margin:0;padding:0;min-width:0}
+.tapGroup legend{font-size:14px;font-weight:600;margin-bottom:7px;padding:0}
+#sheet .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,84px),1fr))}
+#sheet .choices label{display:flex;min-width:0}
+#sheet .choices span{display:flex;align-items:center;justify-content:center;gap:6px;white-space:normal;width:100%;min-height:46px;padding:8px 4px;line-height:1.2}
+#sheet .choices input{width:100%;height:100%}
+.choices i{width:15px;height:15px;border:1px solid #8886;border-radius:50%}
+#sheet .stool:not([hidden]),#sheet .split:not([hidden]){display:grid;gap:12px}
+.tapTabs,.presets,.startSides{display:flex;gap:5px;flex-wrap:wrap}
+.tapTabs button,.presets button{flex:1;font-size:14px;padding:7px 9px;min-height:42px}
+.tapTabs button[aria-pressed=true],.presets button[aria-pressed=true]{background:var(--shade);color:white}
+#sheet .presets{margin-top:6px;gap:4px}
+#sheet .presets button{padding:5px;min-width:38px}
+#sheet .startSides button{flex:1;min-height:98px;font-size:19px;color:white;background:#a84463;border-radius:24px}
+.startSides small{display:block;color:white;font-size:12px;margin-top:4px}
+.manual summary{cursor:pointer;padding:12px;background:var(--soft);border-radius:14px;text-align:center}
+.manual[open]>*{margin-bottom:9px}
+#sheet form:has(.manual:not([open]))>button.solid{display:none}
+#sheet form>button.solid:last-child{position:sticky;bottom:0;box-shadow:0 0 0 5px var(--card)}
+#sheet .error:empty{display:none}
+#sheet .check{align-items:center;gap:9px;min-height:44px}
+#sheet .check input{width:22px;height:22px;accent-color:var(--shade)}
+#baby .legend{display:block;min-width:0}
+.legend .tapTabs{gap:4px}
+.legend .tapTabs button{flex:auto;justify-content:center;min-height:36px;padding:6px 8px;font-size:13px}
+.legend button[aria-pressed=true]{text-decoration:none}
+.reportTabs{display:grid;padding:12px;gap:14px}
+.reportTabs .tapTabs:first-child{display:grid;grid-template-columns:repeat(3,1fr)}
+#baby .dayTrack .timeGrid{grid-template-columns:30px 1fr;height:1248px}
+#baby .dayTrack button{color:white;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding-inline:6px}
+@media(max-width:370px){#baby .tile{gap:5px;font-size:13px}#baby .tile .symbol{width:29px}.tapTabs button{padding-inline:5px}}
+#baby .dayTrack{height:clamp(240px,calc(100dvh - 545px),560px);overflow-y:auto;padding-block:10px}
+#sheet .choices:has(>label:nth-child(4):last-child):not(:has(input[value="Wet"])){grid-template-columns:repeat(2,minmax(0,1fr))}
+#sheet .choices:has(input[value="Wet"]){grid-template-columns:repeat(4,minmax(0,1fr))}
+#sheet .choices:has(input[name="color"]){grid-template-columns:repeat(4,minmax(0,1fr))}
+#sheet .choices:has(input[name="color"]) span{flex-direction:column;gap:3px;font-size:13px}
+#sheet .choices:has(input[name="color"]) i{width:20px;height:20px}
+#sheet .choices:has(input[name="texture"]){grid-template-columns:repeat(3,minmax(0,1fr))}

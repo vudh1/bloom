@@ -38,9 +38,16 @@ const ago=t=>now()-t<minute?'Just now':now()-t>=86400000?Math.floor((now()-t)/86
 const sum=(a,f)=>a.reduce((v,r)=>v+(+f(r)||0),0)
 const round=n=>Math.round(n*100)/100
 const btn=(a,s,c='')=>`<button type="button" class="${c}" data-do="${esc(a)}">${s}</button>`
-const options=(arr,v)=>arr.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('')
+const tabs=(action,list,value,label=x=>x)=>'<div class="tapTabs">'+list.map(x=>'<button type="button" data-do="'+action+':'+x+'" aria-pressed="'+(value===x)+'">'+label(x)+'</button>').join('')+'</div>'
 const field=(name,title,value='',type='text',extra='')=>`<label>${title}<input name="${name}" value="${esc(value)}" type="${type}" ${type==='number'?'step="any" min="0"':''} ${extra}></label>`
-const choose=(name,arr,v)=>`<div class="choices">${arr.map(x=>`<label><input type="radio" name="${name}" value="${x}" ${x===(v||arr[0])?'checked':''}><span>${x}</span></label>`).join('')}</div>`
+const swatches={Yellow:'#f6cd38',Green:'#689a49',Brown:'#905934',Black:'#242628',Red:'#dc5546',White:'#fff'}
+function choose(name,arr,v,title=''){
+ const current=v??arr[0]
+ return '<fieldset class="tapGroup"><legend>'+esc(title||name)+'</legend><div class="choices">'+arr.map(x=>{
+  const dot=name==='color'&&swatches[x]?'<i style="background:'+swatches[x]+'"></i>':''
+  return '<label><input type="radio" name="'+name+'" value="'+esc(x)+'" '+(x===current?'checked':'')+'><span>'+dot+esc(x||'Skip')+'</span></label>'
+ }).join('')+'</div></fieldset>'
+}
 let page='Today',selected=date(now()),filter='All',metric='Sleep',range=7,child=store.settings.child||'first',profiles,records,profile,prefs
 function read(){
  const map=new Map()
@@ -83,13 +90,17 @@ function describe(r){
  const k=r.kind
  return [r.detail,k==='Bottle'&&(r.ml?amount(r.ml):r.running?'Feeding':'Add volume'),k==='Pumping'&&amount(r.ml),timed.includes(k)&&!r.running&&elapsed(r)>0&&dur(elapsed(r)),
  k==='Nursing'&&!r.running&&r.left!=null&&('L '+dur(r.left+ (r.detail==='Left'?secs(r):0))+' · R '+dur(r.right+(r.detail==='Right'?secs(r):0))),
- r.weight&&r.weight+' kg',r.length&&r.length+' cm',r.head&&'Head '+r.head+' cm',r.place,r.reaction,r.dose,r.temp&&r.temp+' °'+r.scale,r.color,r.texture,r.note].filter(Boolean).join(' · ')
+ r.weight&&r.weight+' kg',r.length&&r.length+' cm',r.head&&'Head '+r.head+' cm',r.place,r.reaction,r.dose,r.temp&&r.temp+' °'+r.scale,r.color,r.texture,r.rash&&'Diaper rash',r.note].filter(Boolean).join(' · ')
 }
 const row=r=>btn('edit:'+r.key,badge(r.kind)+'<span>'+r.kind+'<small>'+esc(describe(r))+(r.running?' · '+liveClock(r):'')+'</small></span><small>'+clock(r.start)+(r.end?' – '+clock(r.end):'')+'</small>','log row')
 const stats=(...pairs)=>'<div class="stats">'+pairs.map(([x,y])=>'<div class="stat"><strong>'+x+'</strong><small>'+y+'</small></div>').join('')+'</div>'
 const card=s=>'<div class="card">'+s+'</div>'
-const tile=k=>{let last=records.find(r=>r.kind===k)
- return btn('new:'+k,badge(k)+k+'<small>'+(k==='More'?'Trackers':last?.running?'Active':last?(k==='Nursing'&&last.detail?esc(last.detail[0])+' · ':'')+ago(last.start):'Add')+'</small>','tile glass')}
+const tile=k=>{
+ const last=records.find(r=>r.kind===k)
+ const info=last?.running?liveClock(last):last?ago(last.start):k==='More'?'All trackers':'Add entry'
+ const detail=last&&!last.running&&(k==='Bottle'||k==='Pumping'?last.ml&&amount(last.ml):k==='Sleep'?dur(elapsed(last)):last.detail)
+ return btn('new:'+k,badge(k)+'<span>'+k+'<small>'+info+(detail?' · '+esc(detail):'')+'</small></span>','tile glass')
+}
 function liveClock(r,side=''){
  return `<span class="counter" data-clock="${esc(r.key)}" data-side="${side}">${clockValue(r,side)}</span>`
 }
@@ -137,7 +148,8 @@ function home(){
 }
 let calendarMode='Week'
 function selectPeriod(step){
- if(calendarMode==='Week')selected=date(Math.min(now(),day(selected,7*step)))
+ if(calendarMode==='Day'||calendarMode==='List')selected=date(Math.min(now(),day(selected,step)))
+ else if(calendarMode==='Week')selected=date(Math.min(now(),day(selected,7*step)))
  else{
   const target=new Date(day(selected)),n=target.getDate()
   target.setDate(1)
@@ -167,11 +179,11 @@ function calendarTrack(d,items){
  })
  return '<div class="track '+(selected===d?'chosen':'')+'">'+blocks.map(({r,lane,top,bottom})=>{
   const title=esc(r.kind+' · '+clock(r.start)+' '+describe(r))
-  return `<button title="${title}" aria-label="${title}" data-do="edit:${esc(r.key)}" style="background:${colors[r.kind]};top:${100*top}%;height:${100*(bottom-top)}%;left:${100*lane/lanes.length}%;width:${100/lanes.length}%"></button>`
+  return `<button title="${title}" aria-label="${title}" data-do="edit:${esc(r.key)}" style="background:${colors[r.kind]};top:${100*top}%;height:${100*(bottom-top)}%;left:${100*lane/lanes.length}%;width:${100/lanes.length}%">${calendarMode==='Day'?esc((r.kind==='Diaper'||r.kind==='Sleep'?r.detail||r.kind:r.kind)+' · '+clock(r.start)):''}</button>`
  }).join('')+(d===date(now())?'<i class="nowLine" style="top:'+100*fraction(now())+'%"></i>':'')+'</div>'
 }
 function historyView(){
- const d=daily(selected),focus=new Date(day(selected)),week=calendarMode==='Week'
+ const d=daily(selected),focus=new Date(day(selected)),week=calendarMode!=='Month'
  const first=week?day(selected,-focus.getDay()):new Date(focus.getFullYear(),focus.getMonth(),1).getTime()
  const count=week?7:new Date(focus.getFullYear(),focus.getMonth()+1,0).getDate()
  const days=Array.from({length:count},(_,i)=>date(day(date(first),i)))
@@ -179,8 +191,8 @@ function historyView(){
  const headings=['Su','Mo','Tu','We','Th','Fr','Sa'].map(x=>'<small>'+x+'</small>').join('')
  const dates=days.map((v,i)=>calendarDay(v,items[i])).join('')
  const hours=Array.from({length:13},(_,i)=>'<small>'+((i*2)%12||12)+(i<6||i===12?'a':'p')+'</small>').join('')
- const tracks=week?'<div class="timeGrid"><div class="axis">'+hours+'</div>'+days.map((v,i)=>calendarTrack(v,items[i])).join('')+'</div>':''
- const legend=kinds.filter((k,i)=>i<7||items.some(dayItems=>dayItems.some(r=>r.kind===k))).map(k=>'<button data-do="legend:'+k+'" aria-pressed="'+(filter===k)+'"><i style="background:'+colors[k]+'"></i>'+k+'</button>').join('')
+ const tracks=calendarMode==='List'?'':calendarMode==='Day'?'<div class="dayTrack" data-date="'+selected+'"><div class="timeGrid"><div class="axis">'+hours+'</div>'+calendarTrack(selected,calendarEntries(selected))+'</div></div>':week?'<div class="timeGrid"><div class="axis">'+hours+'</div>'+days.map((v,i)=>calendarTrack(v,items[i])).join('')+'</div>':''
+ const legend=tabs('legend',['All',...kinds.filter((k,i)=>i<7||k===filter||records.some(r=>r.kind===k))],filter,k=>(colors[k]?'<i style="background:'+colors[k]+'"></i>':'')+k)
  const title=week&&days[0].slice(0,7)!==days[6].slice(0,7)
   ?new Date(first).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' – '+new Date(day(days[6])).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
   :focus.toLocaleDateString('en-US',{month:'long',year:'numeric'})
@@ -188,8 +200,7 @@ function historyView(){
  return `<div class="row between"><h2>History</h2>${btn('today','Today','plain')}${btn('new:More','＋ Add')}</div>
  <div class="glass calendar">
  <div class="row between">${btn('prev','‹')}<strong>${title}</strong>${btn('next','›')}</div>
- <div class="row"><div class="viewSwitch">${['Week','Month'].map(m=>'<button aria-pressed="'+(calendarMode===m)+'" data-do="mode:'+m+'">'+m+'</button>').join('')}</div>
- <select id="filterPick" aria-label="Filter records">${options(['All',...kinds],filter)}</select></div>
+ ${tabs('mode',['Day','Week','Month','List'],calendarMode)}
  <div class="legend">${legend}</div>
  <div class="dateGrid ${week?'weekDates':''}">${headings}${week?'':'<span></span>'.repeat(new Date(first).getDay())}${dates}</div>${tracks}
  </div>
@@ -205,7 +216,8 @@ function reports(){
  const points=growth?records.filter(r=>r.kind==='Growth'&&+r[metric.toLowerCase()]).slice(0,range).reverse().map(r=>[date(r.start),+r[metric.toLowerCase()]]):data.map((v,i)=>[days[i],v[metric]])
  const fmt=n=>['Sleep','Nursing','Activity'].includes(metric)?dur(n):['Bottle','Pumping'].includes(metric)?amount(n):round(n)+(growth?(metric==='Weight'?' kg':' cm'):'')
  const max=Math.max(1,...points.map(p=>p[1])),total=sum(points,p=>p[1])
- return `<h2>Reports</h2><div class="row"><select id="metric" aria-label="Report">${options(['Sleep','Feeds','Bottle','Nursing','Diaper','Wet','Dirty','Activity','Pumping','Weight','Length','Head'],metric)}</select><select id="range" aria-label="Range">${[7,14,30].map(n=>'<option value="'+n+'" '+(n===range?'selected':'')+'>'+n+(growth?' entries':' days')+'</option>').join('')}</select></div>
+ return `<h2>Reports</h2><div class="glass reportTabs">${tabs('metric',['Sleep','Feeds','Bottle','Nursing','Diaper','Wet','Dirty','Activity','Pumping','Weight','Length','Head'],metric)}
+ ${tabs('range',[7,14,30],range,n=>n+(growth?' entries':' days'))}</div>
  ${card(points.length?`<small>${growth?'Latest':'Daily average including empty days'}</small><h2>${fmt(growth?points.at(-1)[1]:total/range)}</h2>
  <div class="chart">${points.map(([d,v])=>'<div title="'+d+' · '+fmt(v)+'"><i style="height:'+Math.max(2,115*v/max)+'px"></i><small>'+(range===7?d.slice(8):'')+'</small></div>').join('')}</div>
  ${points.reverse().map(([d,v])=>btn('day:'+d,'<span>'+d+'</span>'+fmt(v),'row between log')).join('')}`:'<p class="empty">Add a growth measurement to see your chart.</p>')}
@@ -246,7 +258,15 @@ function paint(){
  const output=timers+({Today:home,History:historyView,Reports:reports,Plan:plan})[page]()+
  '<nav class="glass dock">'+['Today','History','Reports','Plan'].map(k=>'<button data-do="page:'+k+'" aria-current="'+(page===k)+'">'+icon(k)+k+'</button>').join('')+'</nav>'
  if(root.lastOutput!==output){
+  const oldTrack=root.querySelector('.dayTrack')
+  const position=oldTrack?.dataset.date===selected?oldTrack.scrollTop:null
   root.innerHTML=output
+  const track=root.querySelector('.dayTrack')
+  if(track){
+   const anchor=selected===date(now())?now():calendarEntries(selected).at(-1)?.start||day(selected)
+   const fraction=(anchor-day(selected))/(day(selected,1)-day(selected))
+   track.scrollTop=position??(fraction*track.scrollHeight-track.clientHeight*.65)
+  }
   root.lastOutput=output
  }
  if(sheet.open&&openVersion&&sheet.querySelector('[data-clock]')&&typeof sheet.querySelectorAll==='function'){
@@ -268,6 +288,7 @@ window.toggleLabor=on=>{
 let openVersion
 function dialog(title,html,save){
  openVersion=null
+ sheet.oncancel=null
  sheet.innerHTML='<form><div class="row between"><h2>'+title+'</h2>'+btn('close','Close','link')+'</div>'+html+'<p role="alert" class="error"></p>'+(save?'<button class="solid">Save</button>':'')+'</form>'
  sheet.querySelector('form').onsubmit=e=>{
   e.preventDefault()
@@ -309,32 +330,84 @@ function editor(r){
  openVersion=r.id;return
  }
  const num=(a,b,v=r[a],extra='')=>field(a,b,v,'number',extra)
- const pick=(a,b,arr)=>'<label>'+b+'<select name="'+a+'">'+options(arr,r[a])+'</select></label>'
+ const pick=(a,b,arr)=>choose(a,arr,r[a],b)
+ const quantity=(name,title,val,steps)=>num(name,title,val)+'<div class="presets">'+steps.map(n=>'<button type="button" data-set="'+name+'" value="'+n+'">'+n+'</button>').join('')+'</div>'
+ const pour=(name,title,val)=>quantity(name,title+' ('+unit()+')',val?volume(val):'',unit()==='oz'?[.5,1,1.5,2,3,4]:[15,30,45,60,90,120])
+ const timer=timed.includes(k)&&!r.id
+ const nurse=timer&&k==='Nursing'
+ const last=nurse&&records.find(x=>x.kind===k&&!x.running&&x.start<=r.start)
+ const sideButtons=nurse?'<div class="startSides">'+['Left','Right'].map(side=>btn('begin:'+side,'<span>▶︎ '+side+'</span>'+(last?.detail===side?'<small>Last side</small>':''))).join('')+'</div>':''
  const text=(a,b)=>field(a,b,r[a],'text','required')
  let fields=''
  switch(k){
- case 'Diaper':fields=choose('detail',['Wet','Dirty','Mixed','Dry'],r.detail)+pick('color','Color',['','Yellow','Green','Brown','Black','Red','White','Other'])+pick('texture','Consistency',['','Seedy','Soft','Runny','Firm','Hard']);break
- case 'Sleep':fields=choose('detail',['Nap','Night'],r.detail)+pick('place','Location',['','Crib','Bassinet','Contact','Stroller','Other']);break
- case 'Bottle':fields=(r.id?'':'<small>Start now and enter the amount after feeding, or log a past bottle.</small>')+num('volume','Amount ('+unit()+')',r.ml?volume(r.ml):'',r.id?'required':'')+choose('detail',['Breast milk','Formula','Mixed','Other'],r.detail);break
- case 'Nursing':fields=previousNursing(r)+'<small>Choose a side for the timer or enter minutes for a past feed.</small>'+choose('detail',['Left','Right'],r.detail)+num('left','Left minutes',r.left==null?'':round(r.left/minute))+num('right','Right minutes',r.right==null?'':round(r.right/minute));break
- case 'Pumping':fields=num('pumpL','Left ('+unit()+')',volume(r.pumpL||0)||'')+num('pumpR','Right ('+unit()+')',volume(r.pumpR||0)||'');break
+ case 'Diaper':fields=choose('detail',['Wet','Dirty','Mixed','Dry'],r.detail,'Diaper type')+
+ '<div class="stool">'+pick('color','Color',['','Yellow','Green','Brown','Black','Red','White','Other'])+pick('texture','Consistency',['','Seedy','Soft','Runny','Firm','Hard','Mucousy'])+'</div>'+
+ '<label class="check"><input type="checkbox" name="rash" '+(r.rash?'checked':'')+'>Diaper rash</label>';break
+ case 'Sleep':fields=choose('detail',['Nap','Night'],r.detail,'Sleep type')+pick('place','Location',['','Crib','Bassinet','Contact','Stroller','Other']);break
+ case 'Bottle':fields=choose('detail',['Breast milk','Formula','Mixed','Other'],r.detail,'Milk type')+pour('volume','Amount',r.ml);break
+ case 'Nursing':fields=previousNursing(r)+sideButtons+
+ (nurse?'<details class="manual"><summary>Manual entry</summary>':'')+
+ choose('detail',['Left','Right'],r.detail,'Ending side')+
+ quantity('left','Left minutes',r.left==null?'':round(r.left/minute),[5,10,15,20,30])+
+ quantity('right','Right minutes',r.right==null?'':round(r.right/minute),[5,10,15,20,30])+
+ (nurse?'</details>':'');break
+ case 'Pumping':fields=choose('pumpMode',['Total','Left / right'],r.pumpMode||(!r.pumpL&&!r.pumpR&&r.ml?'Total':'Left / right'),'Record by')+
+ '<div class="combined">'+pour('combined','Total',r.ml)+'</div><div class="split">'+pour('pumpL','Left',r.pumpL)+pour('pumpR','Right',r.pumpR)+'</div>';break
  case 'Activity':fields=pick('detail','Activity',['Tummy time','Skin-to-skin','Story time','Outdoor play','Indoor play','Teeth brushing','Screen time','Bath time','Other']);break
  case 'Growth':fields=num('weight','Weight (kg)')+num('length','Length (cm)')+num('head','Head circumference (cm)');break
  case 'Solids':fields=text('detail','Food')+pick('reaction','Reaction',['','None observed','Liked','Disliked','Possible reaction']);break
  case 'Medicine':fields=text('detail','Medicine')+text('dose','Dose and unit');break
- case 'Temperature':fields=num('temp','Temperature',r.temp,'required')+choose('scale',['F','C'],r.scale);break
+ case 'Temperature':fields=num('temp','Temperature',r.temp,'required')+choose('scale',['F','C'],r.scale,'Unit');break
  case 'Milestone':fields=text('detail','Milestone')
  }
- const timer=timed.includes(k)&&!r.id
  const end=timed.includes(k)&&k!=='Nursing'
- dialog(badge(k)+' '+k,fields+field('start','Start',local(r.start),'datetime-local','step="1" required')+
- (timer?btn('start','▷ Start timer','solid'):'')+
+ const feeding=timer&&['Nursing','Bottle'].includes(k)
+ dialog(badge(k)+' '+k,(feeding?tabs('feed',['Nursing','Bottle'],k):'')+
+ field('start','Start',local(r.start),'datetime-local','step="1" required')+fields+
+ (timer&&!nurse?btn('begin','▶︎ Start timer','solid'):'')+
  (end?field('end','End'+(k==='Sleep'?'':' (optional)'),r.end?local(r.end):'','datetime-local','step="1"'):'')+
  field('note','Notes',r.note,'text',k==='Note'?'required':'')+(r.id?btn('remove:'+r.key,'Delete entry','link'):''),v=>save(v,false))
  openVersion=r.id
- if(timer)sheet.querySelector('[data-do=start]').onclick=e=>{e.stopPropagation();const f=e.target.form;if(f.reportValidity())save(Object.fromEntries(new FormData(f)),true)}
+ const form=sheet.querySelector('form')
+ let dirty=false
+ const update=()=>{
+  const data=new FormData(form)
+  for(const [selector,show] of [['.stool',['Dirty','Mixed'].includes(data.get('detail'))],['.combined',data.get('pumpMode')==='Total'],['.split',data.get('pumpMode')!=='Total']]){
+   const group=form.querySelector(selector)
+   if(group){
+    group.hidden=!show
+    for(const input of group.querySelectorAll('input'))input.disabled=!show
+   }
+  }
+  for(const b of form.querySelectorAll('[data-set]'))b.setAttribute('aria-pressed',data.get(b.dataset.set)===b.value)
+ }
+ update()
+ form.oninput=()=>{dirty=true;update()}
+ const discard=()=>!dirty||confirm('Discard unsaved changes?')
+ sheet.oncancel=e=>{if(!discard())e.preventDefault()}
+ form.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  const [action,value]=(b.dataset.do||'').split(':')
+  if(action==='close'&&!discard())return e.stopPropagation()
+  if(b.dataset.set){
+   form.elements.namedItem(b.dataset.set).value=b.value
+   dirty=true;update()
+  }
+  if(action==='feed'){
+   e.stopPropagation()
+   if(value!==k&&discard())editor(records.find(x=>x.kind===value&&x.running)||{kind:value,start:r.start})
+  }
+  if(action==='begin'){
+   e.stopPropagation()
+   const data=Object.fromEntries(new FormData(form))
+   if(value)data.detail=value
+   if(form.reportValidity())save(data,true)
+  }
+ }
  function save(v,run){
  if(!fresh(r))return
+ if(nurse&&!run)form.querySelector('details').open=true
  v.start=run&&v.start===local(r.start)&&date(r.start)===date(now())?now():Date.parse(v.start)
  v.end=v.end?Date.parse(v.end):null
  if(!validTime(v.start)||v.start>now()||v.end&&(v.end<v.start||v.end>now()))return fail('Check the start and end times. Both must be in the past.')
@@ -345,7 +418,12 @@ function editor(r){
  if(!run&&!(v.volume>0))return fail('Enter an amount.')
  v.ml=v.volume?ml(v.volume):null
  }
- if(k==='Pumping'){v.pumpL=ml(v.pumpL);v.pumpR=ml(v.pumpR);v.ml=v.pumpL+v.pumpR}
+ if(k==='Diaper')Object.assign(v,{color:v.color||'',texture:v.texture||'',rash:!!v.rash})
+ if(k==='Pumping'){
+  v.pumpL=ml(v.pumpL||0);v.pumpR=ml(v.pumpR||0)
+  v.ml=v.pumpMode==='Total'?ml(v.combined):v.pumpL+v.pumpR
+  delete v.combined
+ }
  if(k==='Nursing'&&run&&(+v.left||+v.right))return fail('Use Save for entered minutes or clear them for the timer.')
  if(run&&v.end)return fail('Use Save for a completed entry.')
  if(k==='Nursing'&&!run){
@@ -375,7 +453,7 @@ function settings(mode){
  const create=mode==='create'
  dialog(create?'Add child':'Baby profile',(create?'':[...profiles].map(([id,p])=>btn('child:'+id,esc(p.name)+(id===child?' ✓':''))).join('')+btn('create','＋ Add child'))+
  field('name','Name',create?'':profile.name,'text','required maxlength="36"')+field('birth','Birthday',create?'':profile.birth,'date','max="'+date(now())+'"')+
- choose('unit',['ml','oz'],unit())+btn('tiles','Customize quick log'),v=>{
+ choose('unit',['ml','oz'],unit(),'Volume unit')+btn('tiles','Customize quick log'),v=>{
  if(!v.name.trim())return fail('Enter a name.')
  if(create){child=uuid();prefs={}}
  store.settings.child=child
@@ -422,6 +500,8 @@ function route(e){
  case 'child':child=store.settings.child=id;persist();sheet.close();break
  case 'prev':case 'next':selectPeriod(a==='next'?1:-1);break
  case 'yesterday':case 'tomorrow':selected=date(Math.min(now(),day(selected,a==='tomorrow'?1:-1)));paint();return
+ case 'metric':metric=id;break
+ case 'range':range=+id;break
  case 'mode':calendarMode=id;break
  case 'today':selected=date(now());break
  case 'legend':filter=filter===id?'All':id;break
@@ -434,9 +514,6 @@ function route(e){
 root.onclick=sheet.onclick=route
 root.onchange=({target:t})=>{
  if(t.id==='datePick')selected=t.value||date(now())
- if(t.id==='filterPick')filter=t.value
- if(t.id==='metric')metric=t.value
- if(t.id==='range')range=+t.value
  paint()
 }
 paint()
