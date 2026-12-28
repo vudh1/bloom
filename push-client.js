@@ -160,7 +160,7 @@ function signalPrefix(){return 'bloom-push-pending:'+pushDevice()+':'}
 // New live records and any deliberate edit/end/delete are family changes. Historical imports remain silent.
 function pushChange(e) {
   return e.source!=='csv-restore' && Number.isFinite(e.at) &&
-    (['finish','edit','delete','sessionStart','sessionEnd'].includes(e.type) ||
+    (['baby','finish','edit','delete','sessionStart','sessionEnd'].includes(e.type) ||
       (['contraction','movement'].includes(e.type) && e.start>=now()-120000));
 }
 function queuePush(events) {

@@ -1,10 +1,16 @@
-# Bloom — Labor & Movement
+# Bloom — Baby tracker
 
-A small, dependency-free mobile labor and fetal movement recording web app. No medical diagnosis or monitoring.
+A mobile-first web app for sleep, diapers, nursing, bottles, activities, pumping and growth. Use More to log solids, medicine, temperature, milestones and notes. Settings opens the original labor and movement tracker with its own CSV tools.
+
+- Tap Baby to name a profile, add children or choose ml or oz. Profiles and entries share the existing family event stream. Display preferences, schedules and reminders stay on this device.
+- Tap Start sleep or use a tracker to enter an earlier start time. Nursing timers support switching sides and pausing. End a pumping timer to enter output. Tap any entry to edit or delete.
+- History exports the selected child's entries to CSV. Treat exports as sensitive plaintext. Mixed diapers count once overall and in both wet and dirty counts. Sleep is split at local midnight. Other sessions count on their start date.
+- Reports include empty days in averages. Plan uses recent intervals for a rough sleep estimate from two months. Reminders appear in the open app only. Text log recognizes a limited set of phrases locally. This is a record keeper, not medical monitoring or professional guidance.
+- Run the in-memory regression checks with `node baby.test.cjs` on Node 22 or later.
 
 ## Use Bloom — free, no account required
 
-Open the public app at **[vudh1.github.io/bloom](https://vudh1.github.io/bloom/)**. Anyone can use Bloom to time contractions, log baby movements, edit records, and export or restore CSV history. No GitHub account, family link, or setup is required for individual use.
+Open the public app at **[vudh1.github.io/bloom](https://vudh1.github.io/bloom/)**. Anyone can use Bloom to track baby care, edit records and export CSV history. No GitHub account, family link, or setup is required for individual use.
 
 - On a phone, open the website in your browser; on iPhone, use Safari → Share → Add to Home Screen for an app-like experience.
 - By default, records are saved locally in that browser or installed app. Each device has its own independent history; opening the public URL does not connect you to another family's records.
