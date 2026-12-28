@@ -138,7 +138,7 @@ function home(){
  const active=records.filter(r=>r.running)
  const title=sleep?.running?'Asleep · '+liveClock(sleep):sleep?'Awake · '+dur(now()-sleep.end):'Track sleep'
  return `<div class="row between">${btn('profile',esc(profile.name)+' ⌄','plain')}<small>${new Date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</small></div>
- <div class="glass hero">${art}<div><span class="kicker">${sleep?.running?'Since '+clock(sleep.start):sleep?'Woke at '+clock(sleep.end):'Sleep timer'}</span><h2>${title}</h2>${sleep?.running?btn('stop:'+sleep.key,'End sleep'):btn('sleep','▷ &nbsp; Start sleep')}</div></div>
+ <div class="glass hero">${art}<div><span class="kicker">${sleep?.running?'Since '+clock(sleep.start):sleep?'Woke at '+clock(sleep.end):'Sleep timer'}</span><h2>${title}</h2>${sleep?.running?btn('stop:'+sleep.key,'End sleep')+' '+btn('retime:'+sleep.key,'Edit start'):btn('sleep','▷ &nbsp; Start sleep')}</div></div>
  ${active.filter(r=>r.kind!=='Sleep').map(activeCard).join('')}
  ${reminders()}
  ${card(stats([dur(d.Sleep),'Sleep'],[d.Feeds,'Feeds'],[d.Diaper,'Diapers'])+'<div class="row between" style="margin-top:10px"><small>'+amount(d.Bottle)+' bottle</small><small>'+d.Wet+' wet · '+d.Dirty+' dirty</small></div>'+(feed?'<p class="sub" style="margin-top:6px">Last feed · '+clock(feed.start)+' · '+ago(feed.start)+'</p>':''))}
@@ -314,19 +314,75 @@ function start(r){
 }
 function advance(r,action){
  if(!fresh(r))return
- const total=elapsed(r),delta={total,since:now()}
- if(r.kind==='Nursing')delta[r.detail.toLowerCase()]=r[r.detail.toLowerCase()]+secs(r)
+ const since=now(),part=r.paused?0:Math.max(0,since-r.since)
+ const total=(r.total||0)+part,delta={total,since,startCorrection:undefined}
+ if(r.kind==='Nursing')delta[r.detail.toLowerCase()]=r[r.detail.toLowerCase()]+part
  if(action==='switch')delta.detail=r.detail==='Left'?'Right':'Left'
  if(action==='pause')delta.paused=!r.paused
  if(action==='stop')Object.assign(delta,{running:false,paused:false,end:delta.since,breaks:delta.since-r.start-total})
  commit(r,delta)
  if(action!=='stop'||['Pumping','Bottle'].includes(r.kind))editor(records.find(x=>x.key===r.key))
 }
+// Each pause, resume or side change creates a version. Rebuild the active
+// intervals so moving the start forward never counts a pause as feeding.
+function sessionSpans(r,until){
+ const versions=store.events.filter(e=>e.type==='baby'&&e.child===child&&e.key===r.key&&e.running)
+ const spans=[]
+ for(let i=0;i<versions.length;i++){
+  const v=versions[i]
+  if(v.startCorrection){
+   spans.length=0
+   spans.push(...v.startCorrection)
+  }
+  const end=versions[i+1]?.since??until
+  if(!v.paused&&end>v.since)spans.push([v.since,end,v.detail])
+ }
+ return spans
+}
+function editStart(r){
+ const initial=local(r.start).slice(0,16)
+ dialog('Edit start time','<div class="timer"><small>'+r.kind+(r.paused?' · Paused':' · Running')+'</small><div class="digits">'+liveClock(r)+'</div></div>'+
+  field('start','Start date and time',initial,'datetime-local','required')+
+  '<div class="presets">'+[-10,-5,-1,1,5,10].map(n=>'<button type="button" data-shift="'+n+'">'+(n>0?'+':'')+n+'</button>').join('')+'</div>'+
+  '<small>Adjust by minutes. '+(r.kind==='Nursing'?'Extra time goes to the first side. ':'')+'Pauses stay excluded.</small>'+
+  btn('edit:'+r.key,'Cancel','link'),v=>{
+   if(!fresh(r))return
+   const t=now(),start=v.start===shown?exact:Date.parse(v.start)
+   if(!validTime(start)||start>t)return fail('Choose a start time no later than now.')
+   if(start===r.start)return editor(r)
+   if(r.kind==='Sleep'&&records.some(x=>x.kind==='Sleep'&&x.key!==r.key&&(x.running||x.end>start)))return fail('This overlaps another sleep entry.')
+   const spans=sessionSpans(r,t)
+   const side=spans[0]?.[2]||r.detail
+   if(start<r.start)spans.unshift([start,r.start,side])
+   const kept=spans.filter(([,end])=>end>start).map(([a,b,s])=>[Math.max(a,start),b,s])
+   const delta={start,since:t,total:sum(kept,([a,b])=>b-a),startCorrection:kept}
+   if(r.kind==='Nursing'){
+    delta.left=sum(kept,([a,b,s])=>s==='Left'?b-a:0)
+    delta.right=delta.total-delta.left
+   }
+   commit(r,delta)
+   editor(records.find(x=>x.key===r.key))
+  })
+ openVersion=r.id
+ const input=sheet.querySelector('input[name=start]')
+ let shown=initial,exact=r.start
+ sheet.querySelector('button.solid').textContent='Save start time'
+ for(const b of sheet.querySelectorAll('[data-shift]'))b.onclick=()=>{
+  const base=input.value===shown?exact:Date.parse(input.value)
+  if(!validTime(base))return fail('Choose a start date and time.')
+  const next=base+Number(b.dataset.shift)*minute
+  if(next>now())return fail('Choose a start time no later than now.')
+  exact=next
+  input.value=shown=local(next).slice(0,16)
+  fail('')
+ }
+}
 function editor(r){
  const k=r.kind
  if(r.running){
  dialog(k,'<div class="timer"><small>'+(r.paused?'Paused · ':'')+esc(r.detail||k)+' · '+clock(r.start)+'</small><div class="digits">'+liveClock(r)+'</div></div>'+
  (k==='Nursing'?sideClocks(r)+previousNursing(r):'')+
+ btn('retime:'+r.key,'Edit start time · '+clock(r.start))+
  (k==='Sleep'?'':btn('pause:'+r.key,r.paused?'Resume':'Pause'))+(k==='Nursing'?btn('switch:'+r.key,'Switch to '+(r.detail==='Left'?'Right':'Left')):'')+btn('stop:'+r.key,'End '+k.toLowerCase(),'solid')+btn('remove:'+r.key,'Discard timer','link'))
  openVersion=r.id;return
  }
@@ -606,12 +662,13 @@ function route(e){
  if(!target)return
  const [a,id]=target.dataset.do.split(':')
  const r=records.find(x=>x.key===id)
- if(sheet.open&&openVersion&&['remove','pause','stop','switch'].includes(a)&&r?.id!==openVersion)return fail('Updated elsewhere. Reopen this entry.')
+ if(sheet.open&&openVersion&&['remove','pause','stop','switch','retime'].includes(a)&&r?.id!==openVersion)return fail('Updated elsewhere. Reopen this entry.')
  switch(a){
  case 'close':return sheet.close()
  case 'page':page=id;selected=date(now());filter='All';break
  case 'new':if(id==='More')return more();return editor(records.find(x=>x.kind===id&&x.running)||{kind:id,start:page==='History'&&selected<date(now())?day(selected)+12*60*minute:now()})
  case 'sleep':return start({kind:'Sleep',start:now(),detail:new Date().getHours()>=19||new Date().getHours()<6?'Night':'Nap'})
+ case 'retime':if(r?.running)return editStart(r);break
  case 'edit':if(r)return editor(r);break
  case 'pause':case 'stop':case 'switch':if(r?.running)return advance(r,a);return fail('Timer has ended.')
  case 'remove':if(r&&confirm('Delete this entry from family history?'))commit(r,{removed:true});return
