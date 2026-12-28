@@ -42,3 +42,40 @@ header{margin-bottom:16px}header h1{font-size:31px}#settingsBtn{border-radius:50
 body{background:radial-gradient(ellipse at top left,#2b443b,transparent 80%),var(--bg)}
 #baby .hero{background:#243933;color:#f3f7ec}.art{opacity:.54}.symbol{color:color-mix(in srgb,var(--tone) 38%,white);background:color-mix(in srgb,var(--tone) 28%,transparent)}
 }
+.counter{font-variant-numeric:tabular-nums;white-space:nowrap}
+#baby .activeRow{text-align:left;border-radius:20px;display:grid;gap:10px}
+.activeRow b{margin-left:auto;font-size:19px}
+.activeRow small{display:block;font-weight:400}
+.sideClocks{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+.sideClocks>div{padding:9px 4px;border-radius:15px;background:var(--soft);color:var(--ink)}
+.sideClocks .currentSide{background:var(--shade);color:white;box-shadow:inset 0 0 0 2px #d6eecf}
+.activeRow .sideClocks>div{background:#ffffff15;color:white}
+.activeRow .sideClocks .currentSide{background:#def3dc;color:#264836}
+#baby .calendar{padding:12px;display:grid;gap:12px;min-width:0}
+.calendar .between button,.calendar .between button:hover{font-size:23px;padding:0;width:44px}
+.calendar .row select{flex:1;min-width:0;font-size:14px}
+.viewSwitch{display:flex;background:var(--soft);padding:3px;border-radius:14px}
+.viewSwitch button{min-height:38px;padding:8px 12px;font-size:14px}
+.viewSwitch [aria-pressed=true],#baby .dateCell[aria-pressed=true]{background:var(--shade);color:white}
+.legend{display:flex;flex-wrap:wrap;gap:1px 8px}
+.legend button{padding:4px 2px;font-size:12px;min-height:28px;background:none;display:flex;align-items:center;gap:4px}
+.legend button[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
+.legend i,.dateCell i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.dateGrid,.timeGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.weekDates{margin-left:28px}
+.dateGrid small{font-size:12px}
+#baby .dateCell{background:none;min-height:46px;padding:4px 0;display:flex;align-items:center;flex-direction:column;gap:3px;border-radius:12px;margin:1px}
+.dateCell[aria-current=date]{box-shadow:inset 0 0 0 1px var(--accent)}
+.dateCell span{display:flex;flex-wrap:wrap;gap:2px;max-width:100%;justify-content:center}
+.dateCell i{height:5px;width:5px;box-shadow:0 0 0 .5px #fff8}
+.timeGrid{grid-template-columns:28px repeat(7,minmax(0,1fr));height:432px;margin:3px 0 9px}
+.axis{display:flex;flex-direction:column;justify-content:space-between;text-align:left;margin:-8px 0}
+.axis small{font-size:11px}
+.track{position:relative;border-left:1px solid var(--line);background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% calc(100% / 12);border-bottom:1px solid var(--line)}
+.track.chosen{background-color:#83ab941e}
+#baby .track button{position:absolute;padding:0;min-height:0;border-radius:5px;border:1px solid var(--glass)}
+.nowLine{position:absolute;height:2px;background:var(--danger);left:0;right:0;pointer-events:none}
+.agenda{border-left:4px solid var(--event);padding-left:9px;margin:8px 0}
+#baby .agenda .log{border:0;padding:7px 0}
+@media(max-width:400px){#baby .hero h2{font-size:23px;max-width:100%}.activeRow b{font-size:16px}.activeRow .row{font-size:14px}.activeRow .symbol{width:32px;height:35px}.viewSwitch button{padding-inline:9px}}
+#baby .compactTimer{display:flex;align-items:center;font-size:14px}#baby .compactTimer b{font-size:15px}

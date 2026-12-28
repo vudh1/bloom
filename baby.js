@@ -23,7 +23,7 @@ const paths={
 }
 const colors={Sleep:'#7063ae',Diaper:'#207c76',Nursing:'#b65371',Bottle:'#3879ac',Activity:'#b47723',Pumping:'#9060a3',Growth:'#568341',More:'#476452',Solids:'#b46331',Medicine:'#bb5353',Temperature:'#3879ac',Milestone:'#ac8130',Note:'#506557'}
 const kinds=Object.keys(colors).filter(k=>k!=='More')
-const timed=['Sleep','Nursing','Activity','Pumping']
+const timed=['Sleep','Bottle','Nursing','Activity','Pumping']
 const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const icon=k=>`<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k==='More'?4:1.7}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/></svg>`
 const badge=k=>`<span class="symbol" style="--tone:${colors[k]}">${icon(k)}</span>`
@@ -81,44 +81,121 @@ ${[224,237,308,319,332].map((x,i)=>`<path transform="translate(${x} ${i<2?130:11
 <path d="M188 50q5-2 8 3 2-6 7-6m7-15q4-2 7 2 2-5 6-5" fill="none" stroke="#537967" stroke-width="1.6" stroke-linecap="round"/></g></svg>`
 function describe(r){
  const k=r.kind
- return [r.detail,k==='Bottle'&&amount(r.ml),k==='Pumping'&&amount(r.ml),timed.includes(k)&&elapsed(r)>0&&dur(elapsed(r)),
- k==='Nursing'&&r.left!=null&&('L '+dur(r.left+ (r.detail==='Left'?secs(r):0))+' · R '+dur(r.right+(r.detail==='Right'?secs(r):0))),
+ return [r.detail,k==='Bottle'&&(r.ml?amount(r.ml):r.running?'Feeding':'Add volume'),k==='Pumping'&&amount(r.ml),timed.includes(k)&&!r.running&&elapsed(r)>0&&dur(elapsed(r)),
+ k==='Nursing'&&!r.running&&r.left!=null&&('L '+dur(r.left+ (r.detail==='Left'?secs(r):0))+' · R '+dur(r.right+(r.detail==='Right'?secs(r):0))),
  r.weight&&r.weight+' kg',r.length&&r.length+' cm',r.head&&'Head '+r.head+' cm',r.place,r.reaction,r.dose,r.temp&&r.temp+' °'+r.scale,r.color,r.texture,r.note].filter(Boolean).join(' · ')
 }
-const row=r=>btn('edit:'+r.key,badge(r.kind)+'<span>'+r.kind+'<small>'+esc(describe(r))+'</small></span><small>'+clock(r.start)+(r.end?' – '+clock(r.end):'')+'</small>','log row')
+const row=r=>btn('edit:'+r.key,badge(r.kind)+'<span>'+r.kind+'<small>'+esc(describe(r))+(r.running?' · '+liveClock(r):'')+'</small></span><small>'+clock(r.start)+(r.end?' – '+clock(r.end):'')+'</small>','log row')
 const stats=(...pairs)=>'<div class="stats">'+pairs.map(([x,y])=>'<div class="stat"><strong>'+x+'</strong><small>'+y+'</small></div>').join('')+'</div>'
 const card=s=>'<div class="card">'+s+'</div>'
 const tile=k=>{let last=records.find(r=>r.kind===k)
  return btn('new:'+k,badge(k)+k+'<small>'+(k==='More'?'Trackers':last?.running?'Active':last?(k==='Nursing'&&last.detail?esc(last.detail[0])+' · ':'')+ago(last.start):'Add')+'</small>','tile glass')}
+function liveClock(r,side=''){
+ return `<span class="counter" data-clock="${esc(r.key)}" data-side="${side}">${clockValue(r,side)}</span>`
+}
+function clockValue(r,side){
+ return stopwatch(side?(r[side.toLowerCase()]||0)+(side===r.detail?secs(r):0):elapsed(r))
+}
+function refreshClocks(){
+ for(const scope of [root,sheet]){
+  if(scope===sheet&&!sheet.open)continue
+  for(const node of scope.querySelectorAll('[data-clock]')){
+   const current=records.find(r=>r.key===node.dataset.clock)
+   const value=current?clockValue(current,node.dataset.side):'—'
+   if(node.textContent!==value)node.textContent=value
+  }
+ }
+}
+setInterval(refreshClocks,250)
+function previousNursing(r){
+ const last=records.find(x=>x.kind==='Nursing'&&!x.running&&x.key!==r.key&&x.start<=r.start)
+ if(!last)return '<small>No previous nursing session</small>'
+ const when=date(last.start)===date(now())?'':new Date(last.start).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '
+ return '<small>Last nursed · '+when+clock(last.start)+' · '+ago(last.start)+'<br>Ended on '+esc(last.detail)+' · Left '+dur(last.left||0)+' · Right '+dur(last.right||0)+'</small>'
+}
+function sideClocks(r){
+ return '<div class="sideClocks">'+['Left','Right'].map(side=>'<div class="'+(r.detail===side?'currentSide':'')+'">'+(r.detail===side?'● ':'')+side+'<br>'+liveClock(r,side)+'</div>').join('')+'</div>'
+}
+function activeCard(r){
+ const nursing=r.kind==='Nursing'
+ return btn('edit:'+r.key,'<span class="row">'+badge(r.kind)+'<span>'+r.kind+(r.detail?' · '+esc(r.detail):'')+'<small>'+(r.paused?'Paused':'Started '+clock(r.start))+'</small></span><b>'+liveClock(r)+'</b></span>'+(nursing?sideClocks(r)+previousNursing(r):''),'activeRow')
+}
+
 function home(){
  const d=daily(date(now())),sleep=records.find(r=>r.kind==='Sleep'&&r.running)||records.find(r=>r.kind==='Sleep')
  const feed=records.find(r=>['Bottle','Nursing'].includes(r.kind))
  const active=records.filter(r=>r.running)
- const title=sleep?.running?'Asleep · '+dur(elapsed(sleep)):sleep?'Awake · '+dur(now()-sleep.end):'Track sleep'
+ const title=sleep?.running?'Asleep · '+liveClock(sleep):sleep?'Awake · '+dur(now()-sleep.end):'Track sleep'
  return `<div class="row between">${btn('profile',esc(profile.name)+' ⌄','plain')}<small>${new Date().toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}</small></div>
  <div class="glass hero">${art}<div><span class="kicker">${sleep?.running?'Since '+clock(sleep.start):sleep?'Woke at '+clock(sleep.end):'Sleep timer'}</span><h2>${title}</h2>${sleep?.running?btn('stop:'+sleep.key,'End sleep'):btn('sleep','▷ &nbsp; Start sleep')}</div></div>
- ${active.map(r=>btn('edit:'+r.key,badge(r.kind)+r.kind+' '+esc(r.detail||'')+'<small>'+(r.paused?'Paused · ':'')+dur(elapsed(r))+' ›</small>','row activeRow')).join('')}
+ ${active.filter(r=>r.kind!=='Sleep').map(activeCard).join('')}
  ${reminders()}
  ${card(stats([dur(d.Sleep),'Sleep'],[d.Feeds,'Feeds'],[d.Diaper,'Diapers'])+'<div class="row between" style="margin-top:10px"><small>'+amount(d.Bottle)+' bottle</small><small>'+d.Wet+' wet · '+d.Dirty+' dirty</small></div>'+(feed?'<p class="sub" style="margin-top:6px">Last feed · '+clock(feed.start)+' · '+ago(feed.start)+'</p>':''))}
  <div class="row between"><h2>Quick log</h2>${btn('quick','Text log ✧','plain')}</div>
  <div class="grid">${[...(prefs.tiles||kinds.slice(0,7)),'More'].map(tile).join('')}</div>
  ${card('<div class="row between"><h2>Recent</h2>'+btn('page:History','View all ›','plain')+'</div>'+(records.slice(0,4).map(row).join('')||'<p class="empty">Your first entry will appear here.</p>'))}`
 }
-function historyView(){
- const d=daily(selected)
- const list=records.filter(r=>filter==='All'||r.kind===filter)
- const groups=new Map()
- for(const r of list){
-  const key=date(r.start)
-  if(!groups.has(key))groups.set(key,[])
-  groups.get(key).push(r)
+let calendarMode='Week'
+function selectPeriod(step){
+ if(calendarMode==='Week')selected=date(Math.min(now(),day(selected,7*step)))
+ else{
+  const target=new Date(day(selected)),n=target.getDate()
+  target.setDate(1)
+  target.setMonth(target.getMonth()+step)
+  const last=new Date(target.getFullYear(),target.getMonth()+1,0).getDate()
+  selected=date(Math.min(now(),target.setDate(Math.min(n,last))))
  }
- return `<div class="row between"><h2>History</h2>${btn('new:More','＋ Add')}</div>
- <div class="row">${btn('prev','‹')}<input aria-label="History date" id="datePick" type="date" max="${date(now())}" value="${selected}">${btn('next','›')}</div>
+}
+function calendarEntries(d){
+ const a=day(d),b=day(d,1)
+ return records.filter(r=>(filter==='All'||r.kind===filter)&&r.start<b&&(r.start>=a||(r.running?now():r.end)>a)).reverse()
+}
+function calendarDay(d,items){
+ const dots=kinds.filter(k=>items.some(r=>r.kind===k)).map(k=>'<i style="background:'+colors[k]+'"></i>').join('')
+ return `<button class="dateCell" data-do="day:${d}" aria-label="${d}, ${items.length} entries" aria-pressed="${d===selected}" ${d===date(now())?'aria-current="date"':''} ${d>date(now())?'disabled':''}>${Number(d.slice(-2))}<span>${dots}</span></button>`
+}
+function calendarTrack(d,items){
+ const a=day(d),b=day(d,1)
+ const fraction=t=>Math.max(0,Math.min(1,(t-a)/(b-a)))
+ const lanes=[]
+ const blocks=items.map(r=>{
+  const top=Math.min(.978,fraction(r.start)),bottom=Math.max(top+.022,fraction(r.running?now():r.end||r.start))
+  let lane=lanes.findIndex(end=>end<=top)
+  if(lane<0)lane=lanes.length
+  lanes[lane]=bottom
+  return {r,lane,top,bottom}
+ })
+ return '<div class="track '+(selected===d?'chosen':'')+'">'+blocks.map(({r,lane,top,bottom})=>{
+  const title=esc(r.kind+' · '+clock(r.start)+' '+describe(r))
+  return `<button title="${title}" aria-label="${title}" data-do="edit:${esc(r.key)}" style="background:${colors[r.kind]};top:${100*top}%;height:${100*(bottom-top)}%;left:${100*lane/lanes.length}%;width:${100/lanes.length}%"></button>`
+ }).join('')+(d===date(now())?'<i class="nowLine" style="top:'+100*fraction(now())+'%"></i>':'')+'</div>'
+}
+function historyView(){
+ const d=daily(selected),focus=new Date(day(selected)),week=calendarMode==='Week'
+ const first=week?day(selected,-focus.getDay()):new Date(focus.getFullYear(),focus.getMonth(),1).getTime()
+ const count=week?7:new Date(focus.getFullYear(),focus.getMonth()+1,0).getDate()
+ const days=Array.from({length:count},(_,i)=>date(day(date(first),i)))
+ const items=days.map(calendarEntries)
+ const headings=['Su','Mo','Tu','We','Th','Fr','Sa'].map(x=>'<small>'+x+'</small>').join('')
+ const dates=days.map((v,i)=>calendarDay(v,items[i])).join('')
+ const hours=Array.from({length:13},(_,i)=>'<small>'+((i*2)%12||12)+(i<6||i===12?'a':'p')+'</small>').join('')
+ const tracks=week?'<div class="timeGrid"><div class="axis">'+hours+'</div>'+days.map((v,i)=>calendarTrack(v,items[i])).join('')+'</div>':''
+ const legend=kinds.filter((k,i)=>i<7||items.some(dayItems=>dayItems.some(r=>r.kind===k))).map(k=>'<button data-do="legend:'+k+'" aria-pressed="'+(filter===k)+'"><i style="background:'+colors[k]+'"></i>'+k+'</button>').join('')
+ const title=week&&days[0].slice(0,7)!==days[6].slice(0,7)
+  ?new Date(first).toLocaleDateString('en-US',{month:'short',day:'numeric'})+' – '+new Date(day(days[6])).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+  :focus.toLocaleDateString('en-US',{month:'long',year:'numeric'})
+ const agenda=calendarEntries(selected).map(r=>'<div class="agenda" style="--event:'+colors[r.kind]+'">'+(r.start<day(selected)?'<small>From previous day</small>':'')+row(r)+'</div>').join('')
+ return `<div class="row between"><h2>History</h2>${btn('today','Today','plain')}${btn('new:More','＋ Add')}</div>
+ <div class="glass calendar">
+ <div class="row between">${btn('prev','‹')}<strong>${title}</strong>${btn('next','›')}</div>
+ <div class="row"><div class="viewSwitch">${['Week','Month'].map(m=>'<button aria-pressed="'+(calendarMode===m)+'" data-do="mode:'+m+'">'+m+'</button>').join('')}</div>
+ <select id="filterPick" aria-label="Filter records">${options(['All',...kinds],filter)}</select></div>
+ <div class="legend">${legend}</div>
+ <div class="dateGrid ${week?'weekDates':''}">${headings}${week?'':'<span></span>'.repeat(new Date(first).getDay())}${dates}</div>${tracks}
+ </div>
+ <div class="row between">${btn('yesterday','‹')}<input aria-label="History date" id="datePick" type="date" max="${date(now())}" value="${selected}">${btn('tomorrow','›')}</div>
  ${card(stats([dur(d.Sleep),'Sleep'],[d.Feeds,'Feeds'],[d.Diaper,'Diapers'])+'<p class="sub" style="text-align:center;margin-top:12px">'+d.Wet+' wet · '+d.Dirty+' dirty · '+amount(d.Bottle)+' bottle · '+amount(d.Pumping)+' pumped</p>')}
- <select id="filterPick" aria-label="Filter records">${options(['All',...kinds],filter)}</select>
- ${card(d.list.filter(r=>filter==='All'||r.kind===filter).map(row).join('')||'<p class="empty">No matching entries for this day.</p>')}
- <h2>Other dates</h2>${[...groups].filter(([d])=>d!==selected).map(([d,a])=>btn('day:'+d,d+' · '+a.length+' entries ›','glass')).join('')}
+ ${card(agenda||'<p class="empty">No matching entries for this day.</p>')}
  ${btn('csv','Export all baby entries as CSV')}`
 }
 function reports(){
@@ -165,9 +242,21 @@ function plan(){
 }
 function paint(){
  read()
- const output=({Today:home,History:historyView,Reports:reports,Plan:plan})[page]()+
+ const timers=page==='Today'?'':records.filter(r=>r.running&&(page!=='History'||filter==='All'||filter===r.kind)).map(r=>btn('edit:'+r.key,esc(r.kind)+(r.detail?' · '+esc(r.detail):'')+'<b>'+(r.paused?'Paused · ':'')+liveClock(r)+'</b>','activeRow compactTimer')).join('')
+ const output=timers+({Today:home,History:historyView,Reports:reports,Plan:plan})[page]()+
  '<nav class="glass dock">'+['Today','History','Reports','Plan'].map(k=>'<button data-do="page:'+k+'" aria-current="'+(page===k)+'">'+icon(k)+k+'</button>').join('')+'</nav>'
- if(root.lastOutput!==output){root.innerHTML=output;root.lastOutput=output}
+ if(root.lastOutput!==output){
+  root.innerHTML=output
+  root.lastOutput=output
+ }
+ if(sheet.open&&openVersion&&sheet.querySelector('[data-clock]')&&typeof sheet.querySelectorAll==='function'){
+  const node=sheet.querySelectorAll('[data-clock]')[0]
+  if(node){
+   const current=records.find(r=>r.key===node.dataset.clock)
+   if(!current?.running)sheet.close()
+   else if(current.id!==openVersion)editor(current)
+  }
+ }
 }
 window.paintBaby=paint
 window.toggleLabor=on=>{
@@ -176,9 +265,9 @@ window.toggleLabor=on=>{
  root.hidden=on
  scrollTo(0,0)
 }
-let liveInterval, openVersion
+let openVersion
 function dialog(title,html,save){
- clearInterval(liveInterval);openVersion=null
+ openVersion=null
  sheet.innerHTML='<form><div class="row between"><h2>'+title+'</h2>'+btn('close','Close','link')+'</div>'+html+'<p role="alert" class="error"></p>'+(save?'<button class="solid">Save</button>':'')+'</form>'
  sheet.querySelector('form').onsubmit=e=>{
   e.preventDefault()
@@ -209,15 +298,15 @@ function advance(r,action){
  if(action==='pause')delta.paused=!r.paused
  if(action==='stop')Object.assign(delta,{running:false,paused:false,end:delta.since,breaks:delta.since-r.start-total})
  commit(r,delta)
- if(action!=='stop'||r.kind==='Pumping')editor(records.find(x=>x.key===r.key))
+ if(action!=='stop'||['Pumping','Bottle'].includes(r.kind))editor(records.find(x=>x.key===r.key))
 }
 function editor(r){
  const k=r.kind
  if(r.running){
- dialog(k,'<div class="timer"><small>'+esc(r.detail)+' · '+clock(r.start)+'</small><div class="digits" id="live"></div></div>'+
- (k==='Sleep'?'':btn('pause:'+r.key,r.paused?'Resume':'Pause'))+(k==='Nursing'?btn('switch:'+r.key,'Switch to '+(r.detail==='Left'?'right':'left')):'')+btn('stop:'+r.key,'End '+k.toLowerCase(),'solid')+btn('remove:'+r.key,'Discard timer','link'))
- const tickLive=()=>{if(!$('live')||!sheet.open)return clearInterval(liveInterval);$('live').textContent=stopwatch(elapsed(r))}
- openVersion=r.id;liveInterval=setInterval(tickLive,500);tickLive();return
+ dialog(k,'<div class="timer"><small>'+(r.paused?'Paused · ':'')+esc(r.detail||k)+' · '+clock(r.start)+'</small><div class="digits">'+liveClock(r)+'</div></div>'+
+ (k==='Nursing'?sideClocks(r)+previousNursing(r):'')+
+ (k==='Sleep'?'':btn('pause:'+r.key,r.paused?'Resume':'Pause'))+(k==='Nursing'?btn('switch:'+r.key,'Switch to '+(r.detail==='Left'?'Right':'Left')):'')+btn('stop:'+r.key,'End '+k.toLowerCase(),'solid')+btn('remove:'+r.key,'Discard timer','link'))
+ openVersion=r.id;return
  }
  const num=(a,b,v=r[a],extra='')=>field(a,b,v,'number',extra)
  const pick=(a,b,arr)=>'<label>'+b+'<select name="'+a+'">'+options(arr,r[a])+'</select></label>'
@@ -226,8 +315,8 @@ function editor(r){
  switch(k){
  case 'Diaper':fields=choose('detail',['Wet','Dirty','Mixed','Dry'],r.detail)+pick('color','Color',['','Yellow','Green','Brown','Black','Red','White','Other'])+pick('texture','Consistency',['','Seedy','Soft','Runny','Firm','Hard']);break
  case 'Sleep':fields=choose('detail',['Nap','Night'],r.detail)+pick('place','Location',['','Crib','Bassinet','Contact','Stroller','Other']);break
- case 'Bottle':fields=num('volume','Amount ('+unit()+')',r.ml?volume(r.ml):'','required')+choose('detail',['Breast milk','Formula','Mixed','Other'],r.detail);break
- case 'Nursing':fields='<small>Choose a side for the timer or enter minutes for a past feed.</small>'+choose('detail',['Left','Right'],r.detail)+num('left','Left minutes',r.left==null?'':round(r.left/minute))+num('right','Right minutes',r.right==null?'':round(r.right/minute));break
+ case 'Bottle':fields=(r.id?'':'<small>Start now and enter the amount after feeding, or log a past bottle.</small>')+num('volume','Amount ('+unit()+')',r.ml?volume(r.ml):'',r.id?'required':'')+choose('detail',['Breast milk','Formula','Mixed','Other'],r.detail);break
+ case 'Nursing':fields=previousNursing(r)+'<small>Choose a side for the timer or enter minutes for a past feed.</small>'+choose('detail',['Left','Right'],r.detail)+num('left','Left minutes',r.left==null?'':round(r.left/minute))+num('right','Right minutes',r.right==null?'':round(r.right/minute));break
  case 'Pumping':fields=num('pumpL','Left ('+unit()+')',volume(r.pumpL||0)||'')+num('pumpR','Right ('+unit()+')',volume(r.pumpR||0)||'');break
  case 'Activity':fields=pick('detail','Activity',['Tummy time','Skin-to-skin','Story time','Outdoor play','Indoor play','Teeth brushing','Screen time','Bath time','Other']);break
  case 'Growth':fields=num('weight','Weight (kg)')+num('length','Length (cm)')+num('head','Head circumference (cm)');break
@@ -246,15 +335,15 @@ function editor(r){
  if(timer)sheet.querySelector('[data-do=start]').onclick=e=>{e.stopPropagation();const f=e.target.form;if(f.reportValidity())save(Object.fromEntries(new FormData(f)),true)}
  function save(v,run){
  if(!fresh(r))return
- v.start=Date.parse(v.start)
+ v.start=run&&v.start===local(r.start)&&date(r.start)===date(now())?now():Date.parse(v.start)
  v.end=v.end?Date.parse(v.end):null
  if(!validTime(v.start)||v.start>now()||v.end&&(v.end<v.start||v.end>now()))return fail('Check the start and end times. Both must be in the past.')
  if(k==='Sleep'&&!run&&!(v.end>v.start))return fail('Enter an end time or start the timer.')
  if(k==='Sleep'&&records.some(x=>x.kind===k&&x.key!==r.key&&v.start<(x.running?Infinity:x.end)&&x.start<(run?Infinity:v.end)))return fail('This overlaps another sleep entry.')
  if(k==='Growth'&&![v.weight,v.length,v.head].some(x=>+x>0))return fail('Add a measurement.')
  if(k==='Bottle'){
- if(!(v.volume>0))return fail('Enter an amount.')
- v.ml=ml(v.volume)
+ if(!run&&!(v.volume>0))return fail('Enter an amount.')
+ v.ml=v.volume?ml(v.volume):null
  }
  if(k==='Pumping'){v.pumpL=ml(v.pumpL);v.pumpR=ml(v.pumpR);v.ml=v.pumpL+v.pumpR}
  if(k==='Nursing'&&run&&(+v.left||+v.right))return fail('Use Save for entered minutes or clear them for the timer.')
@@ -331,7 +420,11 @@ function route(e){
  case 'remove':if(r&&confirm('Delete this entry from family history?'))commit(r,{removed:true});return
  case 'profile':case 'create':case 'tiles':case 'alarms':case 'schedule':return settings(a)
  case 'child':child=store.settings.child=id;persist();sheet.close();break
- case 'prev':case 'next':selected=date(Math.min(now(),day(selected,a==='next'?1:-1)));break
+ case 'prev':case 'next':selectPeriod(a==='next'?1:-1);break
+ case 'yesterday':case 'tomorrow':selected=date(Math.min(now(),day(selected,a==='tomorrow'?1:-1)));paint();return
+ case 'mode':calendarMode=id;break
+ case 'today':selected=date(now());break
+ case 'legend':filter=filter===id?'All':id;break
  case 'day':selected=id;page='History';break
  case 'csv':return csvExport()
  case 'quick':return quick()
